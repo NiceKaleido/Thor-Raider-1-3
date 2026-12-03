@@ -41,6 +41,7 @@ import dev.thorraider.tr123.DriverMode
 import dev.thorraider.tr123.FrameRate
 import dev.thorraider.tr123.InputLayout
 import dev.thorraider.tr123.Settings
+import dev.thorraider.tr123.update.Updater.Phase
 
 @Composable
 fun Modifier.focusFrame(): Modifier {
@@ -213,6 +214,8 @@ fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
 
         SteamSection(activity, settings, installDir) { installDir = it; settings.installDir = it; GameFonts.installDir = it }
 
+        UpdateSection(activity, settings)
+
         SectionTitle("Translation")
         if (AppState.busy) LinearProgressIndicator(progress = { AppState.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
         if (AppState.status.isNotEmpty()) Text(AppState.status, style = Classic.small)
@@ -225,4 +228,39 @@ fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
             ClassicButton("Clear cache", enabled = !AppState.busy && !inGame) { AppState.clearCache(activity) }
         }
     }
+}
+
+@Composable
+fun UpdateSection(activity: Activity, settings: Settings) {
+    val U = dev.thorraider.tr123.update.Updater
+    var autoCheck by remember { mutableStateOf(settings.updateCheck) }
+    val installed = remember { U.installedVersion(activity) }
+    SectionTitle("App updates")
+    Text("Installed: $installed", style = Classic.small)
+    val r = U.release
+    when (U.phase) {
+        Phase.CHECKING -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Classic.torch)
+        Phase.UP_TO_DATE -> Text("You have the latest version" + (r?.let { " (${it.version})" } ?: "") + ".", style = Classic.small)
+        Phase.AVAILABLE, Phase.KEY_MISMATCH, Phase.FAILED -> if (r != null && U.newer(r.version, installed)) {
+            Text("Version ${r.version} is available.", style = Classic.body)
+            val notes = r.notes.lines().filter { it.isNotBlank() && !it.startsWith(">") }.take(8).joinToString("\n")
+            if (notes.isNotBlank()) Text(notes, style = Classic.small)
+        }
+        Phase.DOWNLOADING -> {
+            Text("Downloading ${r?.version ?: ""}…", style = Classic.small)
+            LinearProgressIndicator(progress = { U.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
+        }
+        Phase.INSTALLING -> Text("Installing… Android may ask you to confirm.", style = Classic.small)
+        Phase.IDLE -> {}
+    }
+    if (U.message.isNotEmpty()) Text(U.message, style = Classic.small.copy(color = Classic.parchment))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val busy = U.phase == Phase.CHECKING || U.phase == Phase.DOWNLOADING || U.phase == Phase.INSTALLING
+        ClassicButton("Check now", enabled = !busy) { U.check(activity) }
+        if (r != null && U.newer(r.version, installed) && U.phase != Phase.KEY_MISMATCH) {
+            ClassicButton("Download and install", enabled = !busy && !AppState.inGame) { U.downloadAndInstall(activity) }
+        }
+    }
+    if (AppState.inGame && r != null && U.newer(r.version, installed)) Text("Exit the game to install the update.", style = Classic.small)
+    SwitchRow("Check for updates when the app starts", autoCheck) { autoCheck = it; settings.updateCheck = it }
 }

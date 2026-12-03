@@ -73,6 +73,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("achievementSync", false)
         set(v) = prefs.edit().putBoolean("achievementSync", v).apply()
 
+    var updateCheck: Boolean
+        get() = prefs.getBoolean("updateCheck", true)
+        set(v) = prefs.edit().putBoolean("updateCheck", v).apply()
+
     var steamPresence: Boolean
         get() = prefs.getBoolean("steamPresence", true)
         set(v) = prefs.edit().putBoolean("steamPresence", v).apply()

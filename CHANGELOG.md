@@ -9,6 +9,7 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 - Optional Steam achievement sync (Options → Achievements → Send unlocks to my Steam account, off by default). New unlocks are sent to your Steam account while you play; Thor Raider only adds achievements and never removes them. Needs the Steam sign-in.
 - Shows you as playing Tomb Raider I-III Remastered on Steam while a game runs, so friends see it and Steam counts the playtime (Options → Steam, on by default).
 - Upload saves to Steam Cloud: a "To Steam Cloud" button, and an optional automatic upload a few seconds after the game saves. The cloud file is backed up on the device before each upload, and automatic uploads never overwrite cloud saves that changed on another device.
+- In-app updater (Options → App updates): checks the latest GitHub release, downloads its APK and installs it through Android's installer. It checks on app start (can be turned off), and refuses releases signed with a different key, which Android could only install after an uninstall that would delete your saves.
 
 ### Changed
 - Faster dispatch of indirect calls in translated code: the lookup no longer takes a lock. Threads running at the same time (game, audio, video) no longer contend on it.

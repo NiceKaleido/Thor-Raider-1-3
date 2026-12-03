@@ -41,6 +41,7 @@ class LauncherActivity : ComponentActivity() {
         dev.thorraider.tr123.steam.SteamSession.init(this)
         super.onCreate(savedInstanceState)
         AppState.init(this)
+        dev.thorraider.tr123.update.Updater.checkIfDue(this)
         setContent { ClassicTheme { LauncherScreen() } }
         val settings = Settings(this)
         val auto = intent.getBooleanExtra("auto", false) || (settings.skipLauncher && savedInstanceState == null && !intent.getBooleanExtra("noauto", false))
@@ -87,6 +88,10 @@ class LauncherActivity : ComponentActivity() {
                     )
                     if (AppState.busy) LinearProgressIndicator(progress = { AppState.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
                     if (hasSecond) Text("Options are on the lower screen.", style = Classic.small)
+                    val update = dev.thorraider.tr123.update.Updater.release
+                    if (update != null && dev.thorraider.tr123.update.Updater.newer(update.version, dev.thorraider.tr123.update.Updater.installedVersion(this@LauncherActivity))) {
+                        Text("Version ${update.version} is available: Options → App updates.", style = Classic.small.copy(color = Classic.torch))
+                    }
                 }
                 Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     BigButton("Play", enabled = !AppState.busy && settings.installLooksValid()) { AppState.play(this@LauncherActivity) }
