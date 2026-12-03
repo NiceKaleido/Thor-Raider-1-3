@@ -136,6 +136,12 @@ private fun SteamContent(activity: Activity, settings: Settings, installDir: Str
         }
     }
     if (SteamSession.message.isNotEmpty()) Text(SteamSession.message, style = Classic.small)
+    var presence by remember { mutableStateOf(settings.steamPresence) }
+    SwitchRow("Show as playing on Steam (counts playtime)", presence) {
+        presence = it
+        settings.steamPresence = it
+        if (!it) dev.thorraider.tr123.steam.SteamPresence.stop() else if (AppState.inGame) dev.thorraider.tr123.steam.SteamPresence.start()
+    }
 
     SectionTitle("Download the game")
     val free = remember(installDir, GameDownload.running) { GameDownload.freeSpace(installDir) }
@@ -169,6 +175,7 @@ private fun SaveSection(activity: Activity, settings: Settings) {
     var refresh by remember { mutableIntStateOf(0) }
     var cloud by remember { mutableStateOf<CloudSaves.CloudSave?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var confirmUpload by remember { mutableStateOf(false) }
     val file = SaveFiles.file(settings)
     val summary = remember(refresh) { SaveFiles.describe(file) }
 
@@ -188,6 +195,10 @@ private fun SaveSection(activity: Activity, settings: Settings) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameButton("Import file", textHeight = 15.dp, enabled = !inGame) { importer.launch(arrayOf("*/*")) }
         GameButton("Export file", textHeight = 15.dp, enabled = file.isFile) { exporter.launch("savegame.dat") }
+        GameButton("To Steam Cloud", textHeight = 15.dp, enabled = file.isFile && !busy && (SteamSession.phase == SteamSession.Phase.SIGNED_IN || SteamSession.hasToken)) {
+            confirmUpload = true
+            cloud = null
+        }
         GameButton("From Steam Cloud", textHeight = 15.dp, enabled = !inGame && !busy && (SteamSession.phase == SteamSession.Phase.SIGNED_IN || SteamSession.hasToken)) {
             busy = true
             message = "Fetching your cloud save..."
@@ -224,6 +235,7 @@ private fun SaveSection(activity: Activity, settings: Settings) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GameButton("Use cloud saves", textHeight = 15.dp) {
                     message = SaveFiles.write(settings, c.data)
+                    CloudSaves.markSynced(settings, c.data)
                     cloud = null
                     refresh++
                 }
@@ -231,5 +243,39 @@ private fun SaveSection(activity: Activity, settings: Settings) {
             }
         }
     }
+    if (confirmUpload) {
+        Column(
+            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("This device: $summary", style = Classic.small.copy(color = Classic.parchment))
+            Text("Replace your Steam Cloud saves with the ones on this device? The current cloud file is backed up on this device first.", style = Classic.small)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GameButton("Upload", textHeight = 15.dp, enabled = !busy) {
+                    busy = true
+                    message = "Uploading to Steam Cloud..."
+                    Thread {
+                        val r = runCatching {
+                            if (!dev.thorraider.tr123.steam.SteamPresence.ensureConnected()) "Sign in to Steam first" else CloudSaves.upload(settings, force = true)
+                        }
+                        activity.runOnUiThread {
+                            busy = false
+                            confirmUpload = false
+                            message = r.getOrElse { "Upload failed: ${it.message ?: it.javaClass.simpleName}" }
+                        }
+                    }.start()
+                }
+                GameButton("Cancel", textHeight = 15.dp) { confirmUpload = false }
+            }
+        }
+    }
+    var autoUpload by remember { mutableStateOf(settings.cloudAutoUpload) }
+    SwitchRow("Upload saves to Steam Cloud while playing", autoUpload) {
+        autoUpload = it
+        settings.cloudAutoUpload = it
+    }
+    Text("Uploads a few seconds after the game saves. If the cloud saves changed on another device, nothing is overwritten and you choose here.", style = Classic.small)
+    if (CloudSaves.conflict) Text("Steam Cloud has newer saves from another device. Use \"From Steam Cloud\" to take them, or \"To Steam Cloud\" to replace them with these.", style = Classic.small.copy(color = Classic.torch))
+    if (CloudSaves.autoStatus.isNotEmpty()) Text(CloudSaves.autoStatus, style = Classic.small)
     if (message.isNotEmpty()) Text(message, style = Classic.small)
 }

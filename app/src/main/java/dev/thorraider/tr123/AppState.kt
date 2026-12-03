@@ -22,6 +22,7 @@ object AppState {
     var optionsOpen by mutableStateOf(false)
 
     fun exitGame(activity: Activity) {
+        runCatching { dev.thorraider.tr123.steam.SteamPresence.stop() }
         activity.finishAffinity()
         android.os.Process.killProcess(android.os.Process.myPid())
     }

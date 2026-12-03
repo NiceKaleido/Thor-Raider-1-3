@@ -34,7 +34,8 @@ The APK contains no game assets and no code derived from the game. The user's ow
   - Import file / Export file copy `savegame.dat` from or to any folder you pick, for example to move saves from a PC (`%APPDATA%\TRX\<SteamID>\savegame.dat`).
   - From Steam Cloud downloads your cloud `savegame.dat`, shows how many saves it holds and when it changed next to the local file, and replaces the local file only after you confirm.
   - Every replace backs up the old file next to it as `savegame.dat.bak-<date>` (the last five are kept). Importing is disabled while the game runs, because the game would overwrite the file.
-  - Saves are not uploaded back to the cloud yet.
+  - To Steam Cloud uploads the save on this device after a confirmation. With "Upload saves to Steam Cloud while playing" on, it uploads a few seconds after the game saves. The current cloud file is backed up first in `cloud-backups/` (last five kept). Automatic uploads stop instead of overwriting cloud saves that changed on another device.
+- **Playing status:** while a game runs, Steam shows you as playing Tomb Raider I-III Remastered and counts the playtime. Turn it off under Options → Steam.
 
 ### During play
 
@@ -431,5 +432,5 @@ A TR2 callback (`tomb2.dll+0x7ABF0`) was only referenced through `lea r9, [rip+�
 3. Win32/GL/audio shims; game select menu and TR1 running in a macOS desktop harness.
 4. Android app: EGL/GLES 3.2, Oboe, gamepad, on-device translation with progress screen; TR1-3 playable on the Thor.
 5. Companion screen: status (health, air, TR3 sprint, ammo), discovered-area map, inventory, save/load, settings.
-6. Steam: login ✔, pinned depot download ✔, cloud save import ✔. achievements tab and achievement sync ✔. Still to do: cloud upload.
+6. Steam: login ✔, pinned depot download ✔, cloud save import ✔. achievements tab and achievement sync ✔, playing status ✔, cloud upload ✔.
 7. Release workflow ✔. Still to do: polish and full playthrough validation.

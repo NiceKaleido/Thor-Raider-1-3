@@ -31,6 +31,8 @@ class GameActivity : ComponentActivity(), SurfaceHolder.Callback {
         dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = settings.achievementSync
         dev.thorraider.tr123.steam.SteamAchievements.tabEnabled = settings.achievementsTab
         dev.thorraider.tr123.steam.SteamAchievements.watch(settings.dataDir)
+        if (settings.steamPresence) dev.thorraider.tr123.steam.SteamPresence.start()
+        dev.thorraider.tr123.steam.CloudSaves.watch(settings)
         val view = SurfaceView(this)
         surfaceView = view
         view.holder.addCallback(this)

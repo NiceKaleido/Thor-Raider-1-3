@@ -7,6 +7,8 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 ### Added
 - Optional achievements tab on the lower screen (Options → Achievements → Show the achievements tab). It lists every achievement with its Steam name, description, icon and unlock date, and marks the ones unlocked here that Steam does not have yet.
 - Optional Steam achievement sync (Options → Achievements → Send unlocks to my Steam account, off by default). New unlocks are sent to your Steam account while you play; Thor Raider only adds achievements and never removes them. Needs the Steam sign-in.
+- Shows you as playing Tomb Raider I-III Remastered on Steam while a game runs, so friends see it and Steam counts the playtime (Options → Steam, on by default).
+- Upload saves to Steam Cloud: a "To Steam Cloud" button, and an optional automatic upload a few seconds after the game saves. The cloud file is backed up on the device before each upload, and automatic uploads never overwrite cloud saves that changed on another device.
 
 ## [0.1.1] - 2026-12-03
 

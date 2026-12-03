@@ -73,6 +73,19 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("achievementSync", false)
         set(v) = prefs.edit().putBoolean("achievementSync", v).apply()
 
+    var steamPresence: Boolean
+        get() = prefs.getBoolean("steamPresence", true)
+        set(v) = prefs.edit().putBoolean("steamPresence", v).apply()
+
+    var cloudAutoUpload: Boolean
+        get() = prefs.getBoolean("cloudAutoUpload", false)
+        set(v) = prefs.edit().putBoolean("cloudAutoUpload", v).apply()
+
+    /** SHA-1 of the save file this device last downloaded from or uploaded to Steam Cloud. */
+    var cloudSyncedSha: String?
+        get() = prefs.getString("cloudSyncedSha", null)
+        set(v) = prefs.edit().putString("cloudSyncedSha", v).apply()
+
     var theme: Int
         get() = prefs.getInt("theme", 0)
         set(v) = prefs.edit().putInt("theme", v).apply()
