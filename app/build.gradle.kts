@@ -35,10 +35,22 @@ android {
         }
     }
 
+    val releaseKeystore = System.getenv("THOR_KEYSTORE")
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("THOR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("THOR_KEY_ALIAS")
+                keyPassword = System.getenv("THOR_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 

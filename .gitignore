@@ -4,3 +4,4 @@ build/
 local.properties
 app/.cxx/
 *.apk
+promo/

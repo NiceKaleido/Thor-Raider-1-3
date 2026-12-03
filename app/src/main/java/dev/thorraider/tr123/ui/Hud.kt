@@ -103,16 +103,16 @@ private const val PI = 3.1416f
 private const val HALF_PI = 1.5708f
 
 private val modernWeaponViews = mapOf(
-    "GUN" to ModelView(HALF_PI, 0.3f, PI),
-    "1:GUN" to ModelView(0f, 0.3f, PI),
+    "GUN" to ModelView(3 * HALF_PI, 0.3f, PI),
+    "1:GUN" to ModelView(PI, 0.3f, PI),
     "SHOTGUN" to ModelView(0f, 0.3f, PI),
-    "MAGNUM" to ModelView(HALF_PI, 0.3f, PI),
-    "1:MAGNUM" to ModelView(0f, 0.3f, PI),
+    "MAGNUM" to ModelView(3 * HALF_PI, 0.3f, PI),
+    "1:MAGNUM" to ModelView(PI, 0.3f, PI),
     "3:MAGNUM" to ModelView(3 * HALF_PI, 0.3f, -HALF_PI),
     "UZI" to ModelView(3 * HALF_PI, 0.3f, HALF_PI),
-    "HARPOON" to ModelView(HALF_PI, 0.3f, PI),
-    "M16" to ModelView(HALF_PI, 0.3f, PI),
-    "3:M16" to ModelView(0f, 0.3f, HALF_PI),
+    "HARPOON" to ModelView(3 * HALF_PI, 0.3f, PI),
+    "M16" to ModelView(3 * HALF_PI, 0.3f, PI),
+    "3:M16" to ModelView(PI, 0.3f, HALF_PI),
     "ROCKET" to ModelView(0f, 0.3f, PI),
     "GRENADE" to ModelView(0f, 0.3f, PI),
 )
@@ -127,7 +127,7 @@ fun medikitView(big: Boolean): ModelView = when {
 fun modelView(item: InvItem?, modernYaw: Float = 0.6f, modernPitch: Float = 0.38f, modernFixed: Boolean = false): ModelView {
     val classic = ThemeState.classic
     if (item != null && !classic && !modernFixed) {
-        val game = ThemeState.activeGame
+        val game = ThemeState.runningGame.takeIf { it in 1..3 } ?: ThemeState.activeGame
         (modernWeaponViews["$game:${item.base}"] ?: modernWeaponViews[item.base])?.let { return it }
     }
     if (item != null && (classic || !modernFixed)) {

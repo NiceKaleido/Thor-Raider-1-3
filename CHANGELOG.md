@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](https://semver.org/); each version tag (`vX.Y.Z`) is built and published by the GitHub workflow.
+
+## [0.1.0] - 2026-12-03
+
+First public test release. Requires your own Steam copy of Tomb Raider I-III Remastered at **build 25209630**.
+
+### Game
+- Tomb Raider I, II and III Remastered run natively on the AYN Thor. The game's x86-64 binaries are translated to ARM64 on the device (about 80 seconds on first start, cached afterwards).
+- OpenGL 3.2 rendering on the Qualcomm GLES driver, audio through AAudio on the top-screen speaker, built-in controls and external controllers through XInput.
+- Frame rate choice (60, 120, unlimited), Nintendo, Xbox or PlayStation button prompts, optional skipping of logos and launcher, boot straight into a game.
+
+### Steam
+- Sign in with a QR code from the Steam app or with account name, password and Steam Guard. The password is never stored; the sign-in token is encrypted with an Android Keystore key.
+- Download the supported build (about 6.2 GB) straight from your Steam library, with resume and verification.
+- Import your `savegame.dat` from Steam Cloud, or import and export it as a file. Every replace keeps a backup.
+
+### Lower screen
+- Status strip with health, air, TR3 sprint, the equipped weapon with ammo, and one-tap medi packs.
+- Inventory with the game's own 3D item models in classic or remastered look, filters for weapons, key items and other items, use, equip, draw and holster.
+- Map: a 2D automap of the whole level with stone styling per game, the area Lara can reach highlighted, doors, locks, switches, pickups and nearby secrets, floor up and down, zoom and follow.
+- Saves: quick save and quick load to a slot of your choice, a save browser for all slots, loading from the title screen, and the game's own save and load menus.
+- Stats for the current level, and all options, also reachable on the top screen with a controller (Back or Guide) when the lower screen is off.
+- Themes for I, II and III that follow the running game, including the classic and remastered fonts.
+
+### Known limitations
+- Saves are not uploaded back to Steam Cloud yet, and Steam achievements are only recorded locally.
+- Only build 25209630 is supported; other builds will not get the lower-screen features.

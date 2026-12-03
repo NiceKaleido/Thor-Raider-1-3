@@ -37,21 +37,21 @@ class GameFont(val image: ImageBitmap, val glyphs: Map<Char, GlyphRect>) {
 object GameFonts {
     private val fonts = mutableStateMapOf<Int, GameFont>()
     private val loading = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
-    private val failures = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+    private val failures = java.util.concurrent.ConcurrentHashMap<Int, Long>()
     var installDir: String = ""
 
     fun get(game: Int): GameFont? {
         val classic = ThemeState.classic
         val key = game * 2 + if (classic) 1 else 0
         fonts[key]?.let { return it }
-        if (installDir.isEmpty() || (failures[key] ?: 0) >= 3 || !loading.add(key)) return fonts[game * 2]
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (installDir.isEmpty() || now - (failures[key] ?: 0L) < 5000L || !loading.add(key)) return fonts[game * 2]
         Thread {
             val loaded = load(game, classic)
             if (loaded != null) {
                 fonts[key] = loaded
             } else {
-                failures[key] = (failures[key] ?: 0) + 1
-                Thread.sleep(1000)
+                failures[key] = android.os.SystemClock.elapsedRealtime()
                 loading.remove(key)
             }
         }.start()

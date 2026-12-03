@@ -505,8 +505,8 @@ fun MapPanel(modifier: Modifier = Modifier) {
             drawPath(path, Color.Black, style = Stroke(width = 2f))
         }
         FlowRow(
-            Modifier.align(Alignment.TopStart).padding(4.dp).mapPlate().padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.align(Alignment.TopStart).padding(4.dp).mapPlate().padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Legend("Closed door") { p, r -> drawDoor(p, r, DOOR_CLOSED) }
@@ -637,8 +637,8 @@ private fun MapButton(icon: MapIcon, enabled: Boolean = true, onClick: () -> Uni
 
 @Composable
 private fun Legend(label: String, mark: DrawScope.(Offset, Float) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.size(14.dp)) { mark(center, size.width * 0.42f) }
-        GameText(label, height = 12.dp, fallback = Classic.small)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.size(11.dp)) { mark(center, size.width * 0.42f) }
+        GameText(label, height = 9.dp, fallback = Classic.small)
     }
 }

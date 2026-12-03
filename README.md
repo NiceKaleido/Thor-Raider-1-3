@@ -1,6 +1,6 @@
 # Thor Raider
 
-Native Android port of Tomb Raider I-III Remastered for the AYN Thor. The bottom screen works as a companion screen. Tomb Raider IV-VI Remastered gets its own app in the sibling repository `Thor_Raider_2`.
+Native Android port of Tomb Raider I-III Remastered for the AYN Thor. The bottom screen works as a companion screen.
 
 The APK contains no game assets and no code derived from the game. The user's own Steam files are downloaded inside the app or imported from a folder. The x86-64 game binaries are then translated to ARM64 on the device and cached.
 
@@ -58,13 +58,8 @@ Expect AI-made mistakes. Please report bugs with your game build and steps to re
 
 ## Repositories
 
-| Repository | Contents |
-| --- | --- |
-| `Thor_Raider` (this one) | I-III app, plus the shared translator and platform layers under `shared/` |
-| `Thor_Raider_2` | IV-VI app. It consumes `shared/` (as a git subtree or submodule) once that work starts |
-
-- `shared/` contains no game-specific knowledge.
-- Game-specific facts (hashes, struct offsets, hook addresses) live in each app's profile.
+- This repository holds the app plus the shared translator and platform layers under `shared/`.
+- `shared/` contains no game-specific knowledge. Game-specific facts (hashes, struct offsets, hook addresses) live in the app's profile.
 
 ## Layout
 
@@ -420,11 +415,13 @@ The Inventory tab reads the game's own ring lists and runs item actions through 
 
 A TR2 callback (`tomb2.dll+0x7ABF0`) was only referenced through `lea r9, [rip+…]` inside a function without unwind info, so discovery missed it. `lea` targets outside known functions now count as function entries when they are 16-byte aligned or follow `int3`/`ret` padding. This added 29–55 functions per binary. The translator cache version is now `xlate-3`.
 
-## Release workflow (planned)
+## Release workflow
 
-- The APK never contains game files or translated code, so CI can build and sign releases without access to the game.
-- The build must stay free of machine-local paths: LLVM for Android is built from a pinned version and cached, and Zydis is fetched by tag.
-- A GitHub Actions workflow on version tags will build the APK, sign it with secrets-provided keys, and attach it to a GitHub release. Each of the two repos has its own workflow.
+- `.github/workflows/build.yml` builds the APK on every push to `main`, on pull requests and on version tags. The APK is kept as a build artifact.
+- LLVM for Android is built once from the pinned version (`scripts/build-llvm-android.sh`, with a host `llvm-tblgen` built first) and cached. The first run takes about an hour; later runs only build the app.
+- The workflow fails if the APK contains any game-like file (`.dds`, `.phd`, `.tr2`, `.trm`, `.ogg`, `.exe`, `.dll` and so on).
+- **Releases:** pushing a tag `vX.Y.Z` publishes a GitHub release named after it, with the APK and the matching section of `CHANGELOG.md` as notes.
+- **Signing:** with the repository secrets `KEYSTORE_BASE64` (a base64-encoded keystore), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`, release APKs are signed with that key, so later releases install as updates. Without them the APK is signed with the runner's temporary debug key, and the release notes say so.
 
 ## Roadmap
 
@@ -434,4 +431,4 @@ A TR2 callback (`tomb2.dll+0x7ABF0`) was only referenced through `lea r9, [rip+�
 4. Android app: EGL/GLES 3.2, Oboe, gamepad, on-device translation with progress screen; TR1-3 playable on the Thor.
 5. Companion screen: status (health, air, TR3 sprint, ammo), discovered-area map, inventory, save/load, settings.
 6. Steam: login ✔, pinned depot download ✔, cloud save import ✔. Still to do: cloud upload and achievements.
-7. Release workflow, polish and full playthrough validation.
+7. Release workflow ✔. Still to do: polish and full playthrough validation.

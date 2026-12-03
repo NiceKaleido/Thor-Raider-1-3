@@ -807,6 +807,8 @@ bool renderLevelMap(const std::string& levelPath, int game, int lx, int ly, int 
     if (g.cells.empty()) return false;
     constexpr int kClimb = 768, kAbove = 1536, kBelow = 6144, kDrop = 2048, kStep = 1024;
     int sx0 = lx / 1024, sz0 = lz / 1024;
+    int laraComp = -1;
+    if (const MapFloor* lf = nearestFloor(g, sx0, sz0, ly)) laraComp = lf->comp;
     std::map<int64_t, int> region;
     if (const MapFloor* f0 = nearestFloor(g, sx0, sz0, ly)) {
         std::vector<int64_t> queue{cellKey(sx0, sz0)};
@@ -855,14 +857,14 @@ bool renderLevelMap(const std::string& levelPath, int game, int lx, int ly, int 
         for (auto& f : list) {
             int dy = f.h - ly;
             if (iso && (dy < -kAbove || dy > kBelow)) continue;
-            int mine = iso ? f.h : g.comps[size_t(std::max(0, f.comp))].mean();
-            int theirs = best ? (iso ? best->h : g.comps[size_t(std::max(0, best->comp))].mean()) : 0;
-            if (!best || std::abs(mine - ly) < std::abs(theirs - ly)) best = &f;
+            if (!iso && laraComp >= 0 && f.comp == laraComp) {
+                best = &f;
+                break;
+            }
+            if (!best || std::abs(f.h - ly) < std::abs(best->h - ly)) best = &f;
         }
         if (best) vis.push_back({cx, cz, best, false});
     }
-    int laraComp = -1;
-    if (const MapFloor* lf = nearestFloor(g, sx0, sz0, ly)) laraComp = lf->comp;
     std::map<int64_t, int> chosen;
     for (auto& v : vis) chosen[cellKey(v.cx, v.cz)] = v.f->comp;
     int rmin = ly, rmax = ly;
