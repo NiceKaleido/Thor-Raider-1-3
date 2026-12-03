@@ -1,3 +1,4 @@
+#include <cstring>
 #include "xrt/runtime.h"
 
 #include <Zydis/Zydis.h>
@@ -58,6 +59,7 @@ uint64_t Runtime::newThunk(HostFn fn, const std::string& label) {
     if (thunkCount_ >= kThunkSlots) fatal("out of thunk slots");
     uint64_t a = reinterpret_cast<uint64_t>(thunkArea_ + thunkCount_++ * kThunkSize);
     table_[a] = fn;
+    publish(a, fn);
     thunkLabels_[a] = label;
     return a;
 }
@@ -115,11 +117,13 @@ uint64_t Runtime::resolveImport(const std::string& dll, const std::string& name)
 void Runtime::registerFunction(uint64_t guest, HostFn fn) {
     std::unique_lock lock(tableMutex_);
     table_[guest] = fn;
+    publish(guest, fn);
 }
 
 void Runtime::registerLifted(uint64_t guest, HostFn fn) {
     std::unique_lock lock(tableMutex_);
     table_[guest] = fn;
+    publish(guest, fn);
     hostToGuest_[reinterpret_cast<uintptr_t>(fn)] = guest;
 }
 
@@ -135,6 +139,7 @@ bool Runtime::setHook(const std::string& module, uint32_t rva, HostFn fn) {
         orig = hookOriginals_.emplace(a, it->second).first;
     }
     table_[a] = fn ? fn : orig->second;
+    publish(a, table_[a]);
     return true;
 }
 
@@ -197,7 +202,69 @@ void Runtime::installCrashHandler() {
     for (int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE}) sigaction(sig, &sa, nullptr);
 }
 
+namespace {
+inline size_t flatHash(uint64_t a) { return size_t((a * 0x9e3779b97f4a7c15ull) >> 20); }
+}
+
+void Runtime::publish(uint64_t guest, HostFn fn) {
+    // Caller holds tableMutex_ exclusively; table_ already contains the entry.
+    FlatTable* t = flat_.load(std::memory_order_relaxed);
+    if (!t || (t->used + 1) * 2 > t->mask + 1) {
+        size_t cap = t ? (t->mask + 1) * 2 : (size_t(1) << 16);
+        while (cap < table_.size() * 2 + 2) cap *= 2;
+        auto nt = std::make_unique<FlatTable>();
+        nt->mask = cap - 1;
+        nt->used = 0;
+        nt->keys.reset(new std::atomic<uint64_t>[cap]);
+        nt->fns.reset(new std::atomic<HostFn>[cap]);
+        for (size_t i = 0; i < cap; ++i) {
+            nt->keys[i].store(0, std::memory_order_relaxed);
+            nt->fns[i].store(nullptr, std::memory_order_relaxed);
+        }
+        for (const auto& [k, f] : table_) {
+            if (!k) continue;
+            size_t i = flatHash(k) & nt->mask;
+            while (nt->keys[i].load(std::memory_order_relaxed)) i = (i + 1) & nt->mask;
+            nt->fns[i].store(f, std::memory_order_relaxed);
+            nt->keys[i].store(k, std::memory_order_relaxed);
+            nt->used++;
+        }
+        flat_.store(nt.get(), std::memory_order_release);
+        flatTables_.push_back(std::move(nt));
+        return;
+    }
+    if (!guest) return;
+    size_t i = flatHash(guest) & t->mask;
+    for (;;) {
+        uint64_t k = t->keys[i].load(std::memory_order_relaxed);
+        if (k == guest) {
+            t->fns[i].store(fn, std::memory_order_release);
+            return;
+        }
+        if (!k) {
+            t->fns[i].store(fn, std::memory_order_relaxed);
+            t->keys[i].store(guest, std::memory_order_release);
+            t->used++;
+            return;
+        }
+        i = (i + 1) & t->mask;
+    }
+}
+
+// Every indirect call and jump in translated code lands here. libc++'s
+// shared_mutex takes an internal mutex even for readers, so with several
+// guest threads running (TR5's video decoder uses four) a shared lock here
+// ate ~40% of CPU. The flat table is read without any lock.
 HostFn Runtime::lookup(uint64_t guest) const {
+    if (const FlatTable* t = flat_.load(std::memory_order_acquire)) {
+        size_t i = flatHash(guest) & t->mask;
+        for (;;) {
+            uint64_t k = t->keys[i].load(std::memory_order_acquire);
+            if (k == guest) return t->fns[i].load(std::memory_order_acquire);
+            if (!k) break;
+            i = (i + 1) & t->mask;
+        }
+    }
     std::shared_lock lock(tableMutex_);
     auto it = table_.find(guest);
     return it == table_.end() ? nullptr : it->second;

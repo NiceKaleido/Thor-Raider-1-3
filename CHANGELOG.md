@@ -10,6 +10,9 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 - Shows you as playing Tomb Raider I-III Remastered on Steam while a game runs, so friends see it and Steam counts the playtime (Options → Steam, on by default).
 - Upload saves to Steam Cloud: a "To Steam Cloud" button, and an optional automatic upload a few seconds after the game saves. The cloud file is backed up on the device before each upload, and automatic uploads never overwrite cloud saves that changed on another device.
 
+### Changed
+- Faster dispatch of indirect calls in translated code: the lookup no longer takes a lock. Threads running at the same time (game, audio, video) no longer contend on it.
+
 ## [0.1.1] - 2026-12-03
 
 ### Fixed

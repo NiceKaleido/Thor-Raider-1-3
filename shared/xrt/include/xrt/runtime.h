@@ -112,6 +112,18 @@ private:
     std::map<std::string, uint64_t> thunkByName_;
     mutable std::shared_mutex tableMutex_;
     std::unordered_map<uint64_t, HostFn> table_;
+    // Lock-free mirror of table_ for lookup(), the hot path of every indirect
+    // call and jump. Written only under tableMutex_ (publish()); readers use
+    // acquire loads. Growing publishes a new table and keeps the old one alive.
+    struct FlatTable {
+        size_t mask;
+        size_t used;
+        std::unique_ptr<std::atomic<uint64_t>[]> keys;
+        std::unique_ptr<std::atomic<HostFn>[]> fns;
+    };
+    std::atomic<FlatTable*> flat_{nullptr};
+    std::vector<std::unique_ptr<FlatTable>> flatTables_;
+    void publish(uint64_t guest, HostFn fn);
     std::unordered_map<uint64_t, std::string> thunkLabels_;
     std::map<uintptr_t, uint64_t> hostToGuest_;
     std::map<uint64_t, HostFn> hookOriginals_;
