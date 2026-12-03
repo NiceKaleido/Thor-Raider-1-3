@@ -45,6 +45,9 @@ public:
 
 private:
     static aaudio_data_callback_result_t audioCallback(AAudioStream*, void* user, void* data, int32_t frames);
+    static void audioError(AAudioStream*, void* user, aaudio_result_t error);
+    bool openStream();
+    void reopenStream();
 
     std::mutex windowMu_;
     std::condition_variable windowCv_;
@@ -73,6 +76,10 @@ private:
     size_t ringRead_ = 0, ringFill_ = 0;
     int frameBytes_ = 4;
     AAudioStream* stream_ = nullptr;
+    std::mutex streamMu_;
+    std::atomic<bool> reopening_{false};
+    int rate_ = 0;
+    int channels_ = 0;
 };
 
 AndroidPlatform& androidPlatform();

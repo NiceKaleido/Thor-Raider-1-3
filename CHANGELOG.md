@@ -2,6 +2,11 @@
 
 All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](https://semver.org/); each version tag (`vX.Y.Z`) is built and published by the GitHub workflow.
 
+## [0.1.1] - 2026-12-03
+
+### Fixed
+- Game audio no longer goes silent when the audio output changes while playing, for example when a mirroring app such as Bifrost Link starts capturing, or when headphones or Bluetooth connect. The audio stream now reopens on the new output.
+
 ## [0.1.0] - 2026-12-03
 
 First public test release. Requires your own Steam copy of Tomb Raider I-III Remastered at **build 25209630**.

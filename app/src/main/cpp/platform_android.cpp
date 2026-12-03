@@ -7,6 +7,8 @@
 #include <android/log.h>
 #include <dlfcn.h>
 
+#include <thread>
+#include <chrono>
 #include <cstring>
 #include <ctime>
 
@@ -186,18 +188,31 @@ aaudio_data_callback_result_t AndroidPlatform::audioCallback(AAudioStream*, void
 }
 
 bool AndroidPlatform::audioOpen(int rate, int channels, int bits) {
+    std::lock_guard g(streamMu_);
     if (stream_) return true;
     frameBytes_ = channels * (bits / 8);
-    ring_.assign(size_t(rate) * size_t(frameBytes_), 0);
+    rate_ = rate;
+    channels_ = channels;
+    {
+        std::lock_guard a(audioMu_);
+        ring_.assign(size_t(rate) * size_t(frameBytes_), 0);
+        ringRead_ = 0;
+        ringFill_ = 0;
+    }
+    return openStream();
+}
+
+bool AndroidPlatform::openStream() {
     AAudioStreamBuilder* b = nullptr;
     if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) return false;
-    AAudioStreamBuilder_setSampleRate(b, rate);
-    AAudioStreamBuilder_setChannelCount(b, channels);
-    AAudioStreamBuilder_setFormat(b, bits == 16 ? AAUDIO_FORMAT_PCM_I16 : AAUDIO_FORMAT_PCM_I16);
+    AAudioStreamBuilder_setSampleRate(b, rate_);
+    AAudioStreamBuilder_setChannelCount(b, channels_);
+    AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_I16);
     AAudioStreamBuilder_setPerformanceMode(b, AAUDIO_PERFORMANCE_MODE_NONE);
     AAudioStreamBuilder_setUsage(b, AAUDIO_USAGE_MEDIA);
     AAudioStreamBuilder_setContentType(b, AAUDIO_CONTENT_TYPE_MUSIC);
     AAudioStreamBuilder_setDataCallback(b, &AndroidPlatform::audioCallback, this);
+    AAudioStreamBuilder_setErrorCallback(b, &AndroidPlatform::audioError, this);
     aaudio_result_t r = AAudioStreamBuilder_openStream(b, &stream_);
     AAudioStreamBuilder_delete(b);
     if (r != AAUDIO_OK) {
@@ -207,6 +222,29 @@ bool AndroidPlatform::audioOpen(int rate, int channels, int bits) {
     }
     AAudioStream_requestStart(stream_);
     return true;
+}
+
+void AndroidPlatform::audioError(AAudioStream*, void* user, aaudio_result_t error) {
+    auto* self = static_cast<AndroidPlatform*>(user);
+    LOGI("AAudio stream error %d, reopening", error);
+    if (self->reopening_.exchange(true)) return;
+    std::thread([self] { self->reopenStream(); }).detach();
+}
+
+void AndroidPlatform::reopenStream() {
+    {
+        std::lock_guard g(streamMu_);
+        if (stream_) {
+            AAudioStream_requestStop(stream_);
+            AAudioStream_close(stream_);
+            stream_ = nullptr;
+        }
+        for (int attempt = 0; attempt < 20 && rate_ > 0; ++attempt) {
+            if (openStream()) break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        }
+    }
+    reopening_ = false;
 }
 
 void AndroidPlatform::audioQueue(const void* data, size_t bytes) {
@@ -231,6 +269,8 @@ size_t AndroidPlatform::audioQueuedBytes() {
 }
 
 void AndroidPlatform::audioClose() {
+    std::lock_guard g(streamMu_);
+    rate_ = 0;
     if (stream_) {
         AAudioStream_requestStop(stream_);
         AAudioStream_close(stream_);
