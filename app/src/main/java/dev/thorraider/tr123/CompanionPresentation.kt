@@ -86,8 +86,9 @@ class CompanionPresentation(val host: ComponentActivity, display: android.view.D
 
 @Composable
 fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentation) {
-    val tabs = listOf("Inventory", "Map", "Saves", "Stats", "Options")
+    val tabs = if (AppState.achievementsTab) listOf("Inventory", "Map", "Saves", "Stats", "Trophies", "Options") else listOf("Inventory", "Map", "Saves", "Stats", "Options")
     var tab by remember { mutableStateOf("Inventory") }
+    LaunchedEffect(AppState.achievementsTab) { if (!AppState.achievementsTab && tab == "Trophies") tab = "Inventory" }
     LaunchedEffect(AppState.optionsOpen) {
         tab = if (AppState.optionsOpen) "Options" else if (tab == "Options") "Inventory" else tab
     }
@@ -109,10 +110,10 @@ fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentat
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 tabs.forEach { t ->
                     Column(
-                        Modifier.clickable { if (tab != t) dev.thorraider.tr123.ui.Feedback.tick(); tab = t; AppState.optionsOpen = t == "Options" }.padding(horizontal = 6.dp, vertical = 4.dp).alpha(if (t == tab) 1f else 0.45f),
+                        Modifier.clickable { if (tab != t) dev.thorraider.tr123.ui.Feedback.tick(); tab = t; AppState.optionsOpen = t == "Options" }.padding(horizontal = if (tabs.size > 5) 3.dp else 6.dp, vertical = 4.dp).alpha(if (t == tab) 1f else 0.45f),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        GameText(t, height = 16.dp, fallback = Classic.heading.copy(fontSize = 15.sp))
+                        GameText(t, height = if (tabs.size > 5) 13.dp else 16.dp, fallback = Classic.heading.copy(fontSize = if (tabs.size > 5) 13.sp else 15.sp))
                         Box(Modifier.padding(top = 3.dp).width(30.dp).height(2.dp).background(if (t == tab) Classic.torch else Color.Transparent))
                     }
                 }
@@ -124,6 +125,7 @@ fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentat
                         "Inventory" -> dev.thorraider.tr123.ui.InventoryPanel()
                         "Stats" -> dev.thorraider.tr123.ui.StatsPanel()
                         "Saves" -> dev.thorraider.tr123.ui.SavesPanel()
+                        "Trophies" -> dev.thorraider.tr123.ui.AchievementsPanel()
                         else -> GameText("Coming soon", height = 16.dp, fallback = Classic.body)
                     }
                 }

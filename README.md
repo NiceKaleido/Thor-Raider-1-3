@@ -41,7 +41,8 @@ The APK contains no game assets and no code derived from the game. The user's ow
 - **Back** on the Thor (or **Guide** on an external controller) opens the options, which include Resume and Exit game.
 - **Bottom screen:**
   - A status strip with health, air, TR3 sprint and the equipped weapon with its ammo.
-  - Tabs: Inventory, Map, Saves, Stats and Options.
+  - Tabs: Inventory, Map, Saves, Stats and Options, plus an optional Trophies tab (Options → Achievements) that lists your Steam achievements.
+  - **Achievement sync:** with "Send unlocks to my Steam account" on, achievements you earn here are added to your Steam profile while you play. It is off by default, needs the Steam sign-in, and never removes achievements.
 - **Inventory:** weapons, key items and other items, shown with the game's own 3D icons. Tap an item, then Equip or Use. Keys and puzzle items still have to be used through the in-game ring.
 - **Restart warning:** skip logos, boot into and game folder only apply when the game starts. If you change one during play, the options show "Restart required" with a Restart game button. Restarting ends the game process (progress since your last save is lost) and boots straight back in through a small helper activity running in its own process.
 - **Options:** theme, controller layout (Nintendo by default, matching the Thor; Xbox and PlayStation change the on-screen button prompts), frame rate (60, 120, Unlimited), vibration feedback, hiding the game's own bars, and startup shortcuts.
@@ -430,5 +431,5 @@ A TR2 callback (`tomb2.dll+0x7ABF0`) was only referenced through `lea r9, [rip+�
 3. Win32/GL/audio shims; game select menu and TR1 running in a macOS desktop harness.
 4. Android app: EGL/GLES 3.2, Oboe, gamepad, on-device translation with progress screen; TR1-3 playable on the Thor.
 5. Companion screen: status (health, air, TR3 sprint, ammo), discovered-area map, inventory, save/load, settings.
-6. Steam: login ✔, pinned depot download ✔, cloud save import ✔. Still to do: cloud upload and achievements.
+6. Steam: login ✔, pinned depot download ✔, cloud save import ✔. achievements tab and achievement sync ✔. Still to do: cloud upload.
 7. Release workflow ✔. Still to do: polish and full playthrough validation.

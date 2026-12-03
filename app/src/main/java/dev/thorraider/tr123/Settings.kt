@@ -65,6 +65,14 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("hideGameHud", true)
         set(v) = prefs.edit().putBoolean("hideGameHud", v).apply()
 
+    var achievementsTab: Boolean
+        get() = prefs.getBoolean("achievementsTab", false)
+        set(v) = prefs.edit().putBoolean("achievementsTab", v).apply()
+
+    var achievementSync: Boolean
+        get() = prefs.getBoolean("achievementSync", false)
+        set(v) = prefs.edit().putBoolean("achievementSync", v).apply()
+
     var theme: Int
         get() = prefs.getInt("theme", 0)
         set(v) = prefs.edit().putInt("theme", v).apply()

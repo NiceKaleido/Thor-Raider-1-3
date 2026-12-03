@@ -33,6 +33,7 @@ object AppState {
         }
     var lowerScreen by mutableStateOf(true)
     var hideGameHud by mutableStateOf(true)
+    var achievementsTab by mutableStateOf(false)
 
     val gameHudHidden: Boolean get() = lowerScreen && hideGameHud
 
@@ -86,6 +87,9 @@ object AppState {
         inputLayout = s.inputLayout
         lowerScreen = s.lowerScreen
         hideGameHud = s.hideGameHud
+        achievementsTab = s.achievementsTab
+        dev.thorraider.tr123.steam.SteamAchievements.tabEnabled = s.achievementsTab
+        dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = s.achievementSync
     }
 
     fun secondDisplay(context: Context): Display? {

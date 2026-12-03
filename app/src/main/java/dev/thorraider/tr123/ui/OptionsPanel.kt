@@ -106,6 +106,7 @@ fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
     var layout by remember { mutableStateOf(settings.inputLayout) }
     var hideHud by remember { mutableStateOf(settings.hideGameHud) }
     var fbVibration by remember { mutableStateOf(settings.feedbackVibration) }
+    var achievementSync by remember { mutableStateOf(settings.achievementSync) }
     val hasAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
     val inGame = AppState.inGame
 
@@ -144,6 +145,20 @@ fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
             AppState.hideGameHud = it
         }
         SwitchRow("Use the lower screen", AppState.lowerScreen) { AppState.setLowerScreen(activity, it) }
+
+        SectionTitle("Achievements")
+        SwitchRow("Show the achievements tab", AppState.achievementsTab) {
+            settings.achievementsTab = it
+            AppState.achievementsTab = it
+            dev.thorraider.tr123.steam.SteamAchievements.tabEnabled = it
+        }
+        SwitchRow("Send unlocks to my Steam account", achievementSync) {
+            achievementSync = it
+            settings.achievementSync = it
+            dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = it
+            if (it) dev.thorraider.tr123.steam.SteamAchievements.refresh()
+        }
+        Text("Needs the Steam sign-in below. Unlocks you earn here are added to your Steam profile; Thor Raider never removes achievements.", style = Classic.small)
 
         SectionTitle("Feedback")
         SwitchRow("Vibration", fbVibration) {

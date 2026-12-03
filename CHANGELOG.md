@@ -2,6 +2,12 @@
 
 All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](https://semver.org/); each version tag (`vX.Y.Z`) is built and published by the GitHub workflow.
 
+## [Unreleased]
+
+### Added
+- Optional achievements tab on the lower screen (Options → Achievements → Show the achievements tab). It lists every achievement with its Steam name, description, icon and unlock date, and marks the ones unlocked here that Steam does not have yet.
+- Optional Steam achievement sync (Options → Achievements → Send unlocks to my Steam account, off by default). New unlocks are sent to your Steam account while you play; Thor Raider only adds achievements and never removes them. Needs the Steam sign-in.
+
 ## [0.1.1] - 2026-12-03
 
 ### Fixed
