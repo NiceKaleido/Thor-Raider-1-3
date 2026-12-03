@@ -1,0 +1,235 @@
+package dev.thorraider.tr123.ui
+
+import android.app.Activity
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import dev.thorraider.tr123.AppState
+import dev.thorraider.tr123.SaveFiles
+import dev.thorraider.tr123.Settings
+import dev.thorraider.tr123.steam.CloudSaves
+import dev.thorraider.tr123.steam.GameDownload
+import dev.thorraider.tr123.steam.SteamSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private fun qrBitmap(text: String): Bitmap {
+    val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2))
+    val bmp = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ARGB_8888)
+    for (y in 0 until m.height) for (x in 0 until m.width) bmp.setPixel(x, y, if (m.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+    return bmp
+}
+
+@Composable
+fun SteamSection(activity: Activity, settings: Settings, installDir: String, onInstallDir: (String) -> Unit) {
+    val owner = activity as? ComponentActivity
+    if (owner != null) {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) { SteamContent(activity, settings, installDir, onInstallDir) }
+    } else {
+        SteamContent(activity, settings, installDir, onInstallDir)
+    }
+}
+
+@Composable
+private fun SteamContent(activity: Activity, settings: Settings, installDir: String, onInstallDir: (String) -> Unit) {
+    LaunchedEffect(Unit) { SteamSession.init(activity) }
+    val inGame = AppState.inGame
+
+    SectionTitle("Steam")
+    when (SteamSession.phase) {
+        SteamSession.Phase.SIGNED_IN -> {
+            Text("Signed in as ${SteamSession.accountName}", style = Classic.body)
+            GameButton("Sign out", textHeight = 15.dp, enabled = !GameDownload.running) { SteamSession.signOut() }
+        }
+        SteamSession.Phase.QR -> {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val url = SteamSession.qrUrl
+                if (url != null) {
+                    val bmp = remember(url) { qrBitmap(url).asImageBitmap() }
+                    Image(bmp, contentDescription = null, filterQuality = FilterQuality.None, modifier = Modifier.size(180.dp))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Open the Steam app on your phone, tap the shield (Steam Guard) and scan this code.", style = Classic.small.copy(color = Classic.parchment))
+                    GameButton("Cancel", textHeight = 15.dp) { SteamSession.cancel() }
+                }
+            }
+        }
+        SteamSession.Phase.NEED_CODE -> {
+            var code by remember { mutableStateOf("") }
+            Text(SteamSession.codePrompt, style = Classic.small.copy(color = Classic.parchment))
+            OutlinedTextField(code, { code = it }, singleLine = true, textStyle = Classic.body, modifier = Modifier.fillMaxWidth(), label = { Text("Code", style = Classic.small) })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GameButton("Submit", textHeight = 15.dp, enabled = code.isNotBlank()) { SteamSession.submitCode(code) }
+                GameButton("Cancel", textHeight = 15.dp) { SteamSession.cancel() }
+            }
+        }
+        SteamSession.Phase.CONNECTING, SteamSession.Phase.WAITING -> {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Classic.torch)
+            GameButton("Cancel", textHeight = 15.dp) { SteamSession.cancel() }
+        }
+        SteamSession.Phase.SIGNED_OUT -> {
+            var showPassword by remember { mutableStateOf(false) }
+            if (SteamSession.hasToken) {
+                Text("Saved sign-in: ${SteamSession.accountName}", style = Classic.small)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameButton("Connect", textHeight = 15.dp) { SteamSession.resume() }
+                    GameButton("Sign out", textHeight = 15.dp) { SteamSession.signOut() }
+                }
+            } else {
+                Text("Sign in to download the game and use your Steam Cloud saves. Thor Raider only talks to Steam; your password is never stored.", style = Classic.small)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameButton("Sign in with QR code", textHeight = 15.dp) { SteamSession.loginQr() }
+                    GameButton("Use password", textHeight = 15.dp) { showPassword = !showPassword }
+                }
+                if (showPassword) {
+                    var user by remember { mutableStateOf("") }
+                    var pass by remember { mutableStateOf("") }
+                    OutlinedTextField(user, { user = it }, singleLine = true, textStyle = Classic.body, modifier = Modifier.fillMaxWidth(), label = { Text("Account name", style = Classic.small) })
+                    OutlinedTextField(
+                        pass, { pass = it }, singleLine = true, textStyle = Classic.body, modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        label = { Text("Password", style = Classic.small) },
+                    )
+                    GameButton("Sign in", textHeight = 15.dp, enabled = user.isNotBlank() && pass.isNotEmpty()) {
+                        SteamSession.loginCredentials(user, pass)
+                        pass = ""
+                    }
+                }
+            }
+        }
+    }
+    if (SteamSession.message.isNotEmpty()) Text(SteamSession.message, style = Classic.small)
+
+    SectionTitle("Download the game")
+    val free = remember(installDir, GameDownload.running) { GameDownload.freeSpace(installDir) }
+    Text("Downloads Tomb Raider I-III Remastered (build 25209630, about 6.2 GB) from your Steam library into the game folder above. Interrupted downloads resume and existing files are verified.", style = Classic.small)
+    Text("Free space there: %.1f GB".format(free / 1e9), style = Classic.small.copy(color = if (free < GameDownload.SIZE_BYTES) Classic.torch else Classic.muted))
+    if (GameDownload.running || GameDownload.status.isNotEmpty()) {
+        if (GameDownload.running) LinearProgressIndicator(progress = { GameDownload.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
+        Text(GameDownload.status, style = Classic.small)
+    }
+    GameButton(
+        if (settings.installLooksValid()) "Verify / repair game files" else "Download from Steam",
+        textHeight = 15.dp,
+        enabled = !GameDownload.running && !inGame && (SteamSession.phase == SteamSession.Phase.SIGNED_IN || SteamSession.hasToken),
+    ) {
+        Feedback.choose()
+        GameDownload.start(activity, installDir) { ok ->
+            if (ok) activity.runOnUiThread {
+                onInstallDir(installDir)
+                AppState.prepared = false
+            }
+        }
+    }
+
+    SaveSection(activity, settings)
+}
+
+@Composable
+private fun SaveSection(activity: Activity, settings: Settings) {
+    val inGame = AppState.inGame
+    var message by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    var cloud by remember { mutableStateOf<CloudSaves.CloudSave?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val file = SaveFiles.file(settings)
+    val summary = remember(refresh) { SaveFiles.describe(file) }
+
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            message = runCatching { SaveFiles.import(activity, settings, uri) }.getOrElse { "Import failed: ${it.message}" }
+            refresh++
+        }
+    }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) message = runCatching { SaveFiles.export(activity, settings, uri) }.getOrElse { "Export failed: ${it.message}" }
+    }
+
+    SectionTitle("Save file")
+    Text("This device: $summary", style = Classic.small)
+    if (inGame) Text("Close the game to import saves; the running game would overwrite them.", style = Classic.small)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GameButton("Import file", textHeight = 15.dp, enabled = !inGame) { importer.launch(arrayOf("*/*")) }
+        GameButton("Export file", textHeight = 15.dp, enabled = file.isFile) { exporter.launch("savegame.dat") }
+        GameButton("From Steam Cloud", textHeight = 15.dp, enabled = !inGame && !busy && (SteamSession.phase == SteamSession.Phase.SIGNED_IN || SteamSession.hasToken)) {
+            busy = true
+            message = "Fetching your cloud save..."
+            SteamSession.resume { ok ->
+                if (!ok) {
+                    busy = false
+                    message = SteamSession.message.ifEmpty { "Sign in to Steam first" }
+                    return@resume
+                }
+                Thread {
+                    val r = runCatching { CloudSaves.fetch() }
+                    activity.runOnUiThread {
+                        busy = false
+                        r.onSuccess {
+                            val bad = SaveFiles.validate(it.data)
+                            if (bad != null) message = bad else {
+                                cloud = it
+                                message = ""
+                            }
+                        }.onFailure { message = it.message ?: "Cloud download failed" }
+                    }
+                }.start()
+            }
+        }
+    }
+    cloud?.let { c ->
+        Column(
+            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Steam Cloud: ${SaveFiles.usedSlots(c.data)} saves" + (c.modified?.let { ", changed ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(it)}" } ?: ""), style = Classic.small.copy(color = Classic.parchment))
+            Text("This device: $summary", style = Classic.small.copy(color = Classic.parchment))
+            Text("Replace the saves on this device with the cloud ones? The current file is backed up.", style = Classic.small)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GameButton("Use cloud saves", textHeight = 15.dp) {
+                    message = SaveFiles.write(settings, c.data)
+                    cloud = null
+                    refresh++
+                }
+                GameButton("Keep mine", textHeight = 15.dp) { cloud = null }
+            }
+        }
+    }
+    if (message.isNotEmpty()) Text(message, style = Classic.small)
+}
