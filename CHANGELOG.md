@@ -4,6 +4,11 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+### Upgrading
+- This is the first release signed with the project's permanent key, so it cannot install over 0.1.x or self-built copies. Upload your saves to Steam Cloud (Options → Steam → To Steam Cloud) or export them first, uninstall the old app, then install this one. Later releases install as normal updates, also from inside the app (Options → App updates).
+
 ### Added
 - Optional achievements tab on the lower screen (Options → Achievements → Show the achievements tab). It lists every achievement with its Steam name, description, icon and unlock date, and marks the ones unlocked here that Steam does not have yet.
 - Optional Steam achievement sync (Options → Achievements → Send unlocks to my Steam account, off by default). New unlocks are sent to your Steam account while you play; Thor Raider only adds achievements and never removes them. Needs the Steam sign-in.
