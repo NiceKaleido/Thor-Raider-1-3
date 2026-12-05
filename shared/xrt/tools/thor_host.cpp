@@ -1,5 +1,6 @@
 #include "xrt/runtime.h"
 #include "game_state.h"
+#include "classic_model.h"
 #include "xrt/win32.h"
 #include "platform_sdl.h"
 
@@ -125,6 +126,32 @@ int main(int argc, char** argv) {
                 if (what[0] == 'h') { thor::setGameHudHidden(what[1] == '1'); continue; }
                 if (what[0] == 'H') thor::queueHolster();
                 if (what[0] == 'S') { thor::queueQuickSave(std::stoi(what.substr(1))); continue; }
+                if (what[0] == 'P') {
+                    int game = xrt::currentGame();
+                    thor::MapState ms = thor::readMapState();
+                    thor::LevelMapImage img;
+                    std::string lvl = thor::currentLevelFile(game);
+                    if (!lvl.empty() && thor::renderLevelMap(xrt::win32::paths().root + "/" + lvl, game, ms.x, ms.y, ms.z, what.size() > 1 && what[1] == 'i', img)) {
+                        if (FILE* f = fopen(what.size() > 2 ? what.substr(2).c_str() : "/tmp/map.ppm", "wb")) {
+                            fprintf(f, "P6\n%d %d\n255\n", img.width, img.height);
+                            for (uint32_t c : img.rgba) {
+                                float a = float(c >> 24) / 255.0f;
+                                const uint8_t paper[3] = {0xd9, 0xc4, 0x9a};
+                                for (int k = 0; k < 3; ++k) {
+                                    float v = float((c >> (16 - 8 * k)) & 0xff) * a + float(paper[k]) * (1 - a);
+                                    fputc(int(v), f);
+                                }
+                            }
+                            fclose(f);
+                        }
+                        fprintf(stderr, "test: map %dx%d tile %.1f lara %d,%d,%d\n", img.width, img.height, img.tile, ms.x, ms.y, ms.z);
+                    }
+                    continue;
+                }
+                if (what[0] == 'R') {
+                    for (const auto& l : thor::debugItems()) fprintf(stderr, "test: raw %s\n", l.c_str());
+                    continue;
+                }
                 if (what[0] == 'I') {
                     for (const auto& mi : thor::readMapItems()) fprintf(stderr, "test: item kind=%d %s state=%d room=%d at %d,%d,%d\n", mi.kind, mi.name.c_str(), mi.state, mi.room, mi.x, mi.y, mi.z);
                     continue;

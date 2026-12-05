@@ -81,10 +81,11 @@ object GameFonts {
 }
 
 @Composable
-fun GameText(text: String, height: Dp, fallback: TextStyle, modifier: Modifier = Modifier) {
+/** Draws [text] with the game's own font. [ink] recolours the glyphs in one solid colour (for labels on parchment). */
+fun GameText(text: String, height: Dp, fallback: TextStyle, modifier: Modifier = Modifier, ink: androidx.compose.ui.graphics.Color? = null) {
     val font = GameFonts.get(ThemeState.activeGame)
     if (font == null) {
-        Text(text, style = fallback, modifier = modifier)
+        Text(text, style = if (ink != null) fallback.copy(color = ink) else fallback, modifier = modifier)
         return
     }
     val density = LocalDensity.current
@@ -100,7 +101,7 @@ fun GameText(text: String, height: Dp, fallback: TextStyle, modifier: Modifier =
     val widthDp = with(density) { (widthUnits * scale).toDp() }
     val heightDp = with(density) { (lineUnits * scale).toDp() }
     val tint = ThemeState.palette.fontTint
-    val layered = if (tint != null) Modifier.graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen) else Modifier
+    val layered = if (tint != null || ink != null) Modifier.graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen) else Modifier
     Canvas(modifier.width(widthDp).height(heightDp).then(layered)) {
         var x = 0f
         for (c in text) {
@@ -120,7 +121,9 @@ fun GameText(text: String, height: Dp, fallback: TextStyle, modifier: Modifier =
             )
             x += (g.w + spacing) * scale
         }
-        if (tint != null) {
+        if (ink != null) {
+            drawRect(ink, blendMode = androidx.compose.ui.graphics.BlendMode.SrcIn)
+        } else if (tint != null) {
             val top = font.ascent - font.capHeight
             drawRect(
                 Brush.verticalGradient(tint, startY = top * scale, endY = font.ascent * scale),

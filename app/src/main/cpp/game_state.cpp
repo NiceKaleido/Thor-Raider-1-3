@@ -49,6 +49,7 @@ constexpr uint32_t kSectorSize = 12;
 constexpr uint32_t kItemRoom = 0x1c;
 constexpr uint32_t kItemPos = 0x58;
 constexpr uint32_t kItemYaw = 0x66;
+constexpr uint32_t kItemFlags = 0x1e4;
 
 constexpr int kSlotsPerGame = 32;
 constexpr size_t kSlotSize = 0x6800;
@@ -538,6 +539,9 @@ std::vector<MapItem> readMapItems() {
         else if (n.rfind("SWITCH", 0) == 0 || n.find("_SWITCH") != std::string::npos) mi.kind = 4;
         else if (n.size() > 5 && n.compare(n.size() - 5, 5, "_ITEM") == 0) {
             if (!present[size_t(i)]) continue;
+            // Item bit field at +0x1E4: active (1), status (bits 1-2), gravity, hit, collidable, looked-at. Status 3
+            // is "invisible": picked up, or not spawned yet (pickups that appear when something triggers them).
+            if (((peek<uint16_t>(it + kItemFlags) >> 1) & 3) == 3) continue;
             if (n.rfind("SECRET_ITEM", 0) == 0) mi.kind = 7;
             else if (n.rfind("KEY_ITEM", 0) == 0 || n.rfind("PUZZLE_ITEM", 0) == 0 || n.rfind("PICKUP_ITEM", 0) == 0 ||
                      n.rfind("ICON_PICKUP", 0) == 0 || n.rfind("LEADBAR", 0) == 0 || n.rfind("SCION", 0) == 0)
@@ -549,6 +553,44 @@ std::vector<MapItem> readMapItems() {
         mi.y = peek<int32_t>(it + kItemPos + 4);
         mi.z = peek<int32_t>(it + kItemPos + 8);
         out.push_back(std::move(mi));
+    }
+    return out;
+}
+
+// Research helper for the macOS harness: one line per item with its room-list membership and raw bytes.
+std::vector<std::string> debugItems() {
+    std::vector<std::string> out;
+    int game = xrt::currentGame();
+    if (game < 1 || game > 3) return out;
+    const Profile& p = kProfiles[game];
+    xrt::Module* m = xrt::Runtime::get().moduleByName(p.module);
+    if (!m) return out;
+    static const uint32_t kItems[4] = {0, 0x420d78, 0x532700, 0x4c0d28};
+    uint64_t items = peek<uint64_t>(m->base + kItems[game]);
+    int rooms = peek<int16_t>(m->base + p.roomCount);
+    uint64_t roomBase = peek<uint64_t>(m->base + p.rooms);
+    if (!items || !roomBase) return out;
+    std::vector<bool> present(256, false);
+    for (int r = 0; r < rooms; ++r) {
+        int n = peek<int16_t>(roomBase + uint64_t(r) * kRoomSize + 0x60);
+        for (int guard = 0; n >= 0 && n < 256 && guard < 256 && !present[size_t(n)]; ++guard) {
+            present[size_t(n)] = true;
+            n = peek<int16_t>(items + uint64_t(n) * 0xe50 + 0x1e);
+        }
+    }
+    for (int i = 0; i < 256; ++i) {
+        uint64_t it = items + uint64_t(i) * 0xe50;
+        int obj = peek<int16_t>(it + 0x10);
+        int room = peek<int16_t>(it + kItemRoom);
+        if (obj < 0 || obj > 512 || room < 0 || room >= rooms) continue;
+        std::string name = objectName(p, m->base, obj);
+        char buf[512];
+        int n = snprintf(buf, sizeof buf, "%3d %-18s room=%3d inroom=%d status=%d |", i, name.c_str(), room, int(present[size_t(i)]),
+                     (peek<uint16_t>(it + kItemFlags) >> 1) & 3);
+        for (uint32_t o = 0x20; o < 0x40 && n < 480; o += 2) n += snprintf(buf + n, sizeof buf - n, " %04x", peek<uint16_t>(it + o));
+        n += snprintf(buf + n, sizeof buf - n, " ||");
+        for (uint32_t o = 0x64; o < 0x80 && n < 500; o += 2) n += snprintf(buf + n, sizeof buf - n, " %04x", peek<uint16_t>(it + o));
+        out.push_back(buf);
     }
     return out;
 }
@@ -585,16 +627,19 @@ LevelStats readStats() {
     const Profile& p = kProfiles[game];
     xrt::Module* m = xrt::Runtime::get().moduleByName(p.module);
     if (!m || !peek<uint64_t>(m->base + p.lara + kLaraItem)) return st;
-    uint64_t b = m->base + p.stats;
+    // Live level statistics, the block the level-end card prints (found from its "%d.%02d%s" distance
+    // row and the code that zeroes it on level start). Same layout in all three games.
+    static const uint32_t kLiveStats[4] = {0, 0x4f4bcc, 0x532d28, 0x594e24};
+    uint64_t b = m->base + kLiveStats[game];
     st.valid = true;
-    st.timer = int(peek<uint32_t>(b));
-    st.ammoUsed = int(peek<uint32_t>(b + 0x04));
-    st.hits = int(peek<uint32_t>(b + 0x08));
-    st.distance = int(peek<uint32_t>(b + 0x10));
-    st.kills = peek<uint16_t>(b + 0x14);
-    st.secretFlags = peek<uint8_t>(b + 0x16);
-    st.secrets = __builtin_popcount(unsigned(st.secretFlags));
-    st.mediHalves = peek<uint8_t>(b + 0x17);
+    st.timer = int(peek<uint32_t>(m->base + p.stats));
+    st.ammoUsed = int(peek<uint32_t>(b + 0x08));
+    st.hits = int(peek<uint32_t>(b + 0x0c));
+    st.kills = int(peek<uint32_t>(b + 0x10));
+    st.distance = int(peek<uint32_t>(b + 0x14));
+    st.secretFlags = peek<uint16_t>(b + 0x18);
+    st.secrets = peek<uint8_t>(b + 0x1a);
+    st.mediHalves = peek<uint8_t>(b + 0x1b);
     return st;
 }
 

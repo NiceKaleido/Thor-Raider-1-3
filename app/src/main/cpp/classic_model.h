@@ -22,6 +22,8 @@ struct LevelSecret {
 };
 
 std::vector<LevelSecret> levelSecrets(const std::string& levelPath, int game);
+// The first sprite of an object's sprite sequence (pickups are sprites in TR1-3), as ARGB.
+bool levelSprite(const std::string& levelPath, int game, int objectId, std::vector<uint32_t>& argb, int& w, int& h);
 bool renderLevelMap(const std::string& levelPath, int game, int lx, int ly, int lz, bool iso, LevelMapImage& out);
 bool loadClassicModel(const std::string& levelPath, int game, uint32_t objectId, TrmModel& out, std::string* error);
 

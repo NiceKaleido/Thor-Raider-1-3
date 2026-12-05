@@ -90,6 +90,11 @@ struct Level {
     std::vector<uint16_t> frames;
     std::map<uint32_t, Moveable> moveables;
     std::vector<ObjectTexture> objectTextures;
+    struct SpriteTexture {
+        int tile, x, y, w, h;
+    };
+    std::vector<SpriteTexture> spriteTextures;
+    std::map<int32_t, int> spriteSequences; // object id -> first sprite texture
 };
 
 void readRooms(Reader& r, int game, Level& lv) {
@@ -238,8 +243,24 @@ bool parseLevel(const std::vector<uint8_t>& d, int game, Level& lv, std::string*
     }
     r.skip(size_t(r.get<uint32_t>()) * 32);
     if (game <= 2) readObjectTextures(r, lv);
-    r.skip(size_t(r.get<uint32_t>()) * 16);
-    r.skip(size_t(r.get<uint32_t>()) * 8);
+    uint32_t spriteTex = r.get<uint32_t>();
+    for (uint32_t i = 0; i < spriteTex && r.ok; ++i) {
+        Level::SpriteTexture t{};
+        t.tile = r.get<uint16_t>() & 0x7fff;
+        t.x = r.get<uint8_t>();
+        t.y = r.get<uint8_t>();
+        t.w = (r.get<uint16_t>() + 1) / 256;
+        t.h = (r.get<uint16_t>() + 1) / 256;
+        r.skip(8);
+        lv.spriteTextures.push_back(t);
+    }
+    uint32_t spriteSeq = r.get<uint32_t>();
+    for (uint32_t i = 0; i < spriteSeq && r.ok; ++i) {
+        int32_t id = r.get<int32_t>();
+        r.skip(2);
+        int16_t offset = r.get<int16_t>();
+        lv.spriteSequences[id] = offset;
+    }
     r.skip(size_t(r.get<uint32_t>()) * 16);
     r.skip(size_t(r.get<uint32_t>()) * 16);
     uint32_t boxes = r.get<uint32_t>();
@@ -718,9 +739,9 @@ struct MapPalette {
 
 MapPalette mapPalette(int game) {
     switch (game) {
-    case 2: return {0xffcdd3b0, 0xff7f8b6a, 0xff4b8f9c, 0xff122016};
-    case 3: return {0xffe0c2a0, 0xff8f715a, 0xff4d8a92, 0xff2a140a};
-    default: return {0xffd8c398, 0xff8a7a5c, 0xff4f8796, 0xff28190c};
+    case 2: return {0xffaaa572, 0xff8e8a5c, 0xff4f8a92, 0xff1e2010};
+    case 3: return {0xffc0906a, 0xffa0765a, 0xff4d8a92, 0xff2e140a};
+    default: return {0xffb8975f, 0xff9b7f52, 0xff4f8796, 0xff2b1b0d};
     }
 }
 
@@ -785,6 +806,78 @@ void stylizeMap(LevelMapImage& out, const std::vector<int>& comp, const std::vec
             if (lit) col = mixRgb(col, 0xffffffff, 0.28f * float(bevel + 2 - lit) / float(bevel));
             else if (dark) col = mixRgb(col, 0xff000000, 0.32f * float(bevel + 2 - dark) / float(bevel));
             out.rgba[i] = col;
+        }
+}
+
+// Top-down map in the style of an explorer's sheet: aged paper, ink outlines, contour lines on every step,
+// shaded cliffs, hatching where another floor lies above (diagonal) or below (dots), and a faint sector grid.
+void inkMap(LevelMapImage& out, const std::vector<int>& comp, const std::vector<uint8_t>& cur, const std::vector<int>& hgt,
+            const std::vector<uint8_t>& flags, const MapPalette& pal, int tile) {
+    int w = out.width, h = out.height;
+    auto idx = [&](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
+    auto inside = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && comp[idx(x, y)] >= 0; };
+    std::vector<uint32_t> src = out.rgba;
+    const uint32_t ink = pal.edge;
+    int shadow = std::max(2, tile / 4);
+    int cliffW = std::max(3, tile / 2);
+    float fine = 3.0f / float(tile), coarse = 0.6f / float(tile);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            size_t i = idx(x, y);
+            float n = 0.65f * valueNoise(float(x) * fine, float(y) * fine) + 0.35f * valueNoise(float(x) * coarse + 17.0f, float(y) * coarse);
+            float grain = hashNoise(x * 7, y * 13);
+            if (comp[i] < 0) {
+                // Outside the floors the parchment drawn by the app shows through; only a faint ink bleed remains.
+                out.rgba[i] = 0;
+                for (int d = 1; d <= shadow; ++d)
+                    if (inside(x - d, y - d)) {
+                        out.rgba[i] = uint32_t(60 * (shadow + 1 - d) / shadow) << 24 | (ink & 0xffffff);
+                        break;
+                    }
+                continue;
+            }
+            int hh = hgt[i];
+            uint32_t col = scaleRgb(src[i], 0.88f + 0.2f * n + 0.06f * (grain - 0.5f));
+            // Cliff shading: darken towards a neighbouring floor that is clearly higher (light from the top left).
+            float shade = 0;
+            const int dirs[4][2] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
+            for (int k = 0; k < 4; ++k)
+                for (int d = 1; d <= cliffW; ++d) {
+                    int nx = x + dirs[k][0] * d, ny = y + dirs[k][1] * d;
+                    if (!inside(nx, ny)) break;
+                    int diff = hh - hgt[idx(nx, ny)];
+                    if (diff >= 512) {
+                        float strength = std::clamp(float(diff) / 2048.0f, 0.3f, 1.0f) * (k < 2 ? 0.45f : 0.25f);
+                        shade = std::max(shade, strength * float(cliffW + 1 - d) / float(cliffW));
+                        break;
+                    }
+                }
+            if (shade > 0) col = mixRgb(col, 0xff000000, shade);
+            uint8_t f = flags[i];
+            if ((f & 1) && ((x + y) % 5) == 0) col = mixRgb(col, ink, 0.5f);            // floor overhead
+            if ((f & 2) && (x % 4) == 0 && (y % 4) == 0) col = mixRgb(col, ink, 0.45f);  // floor underneath
+            if (f & 4) col = mixRgb(col, ink, 0.12f);
+            // Edges: walls in solid ink, steps as contour lines whose weight grows with the height difference.
+            float edge = 0;
+            for (auto& dd : dirs) {
+                int nx = x + dd[0], ny = y + dd[1];
+                if (!inside(nx, ny)) {
+                    edge = std::max(edge, cur[i] ? 1.0f : 0.75f);
+                    continue;
+                }
+                int diff = std::abs(hh - hgt[idx(nx, ny)]);
+                if (diff >= 768) edge = std::max(edge, 0.85f);
+                else if (diff >= 256) edge = std::max(edge, 0.45f);
+            }
+            if (edge == 0 && cur[i]) {
+                // Second ink pixel for the outline of Lara's floor, so it stands out from the rest.
+                for (auto& dd : dirs)
+                    if (!inside(x + 2 * dd[0], y + 2 * dd[1])) edge = std::max(edge, 0.55f);
+            }
+            if (edge > 0) col = mixRgb(col, ink, edge);
+            // Lara's floor is drawn nearly opaque; floors elsewhere fade into the parchment.
+            uint32_t alpha = cur[i] ? 0xf2 : (edge > 0 ? 0xc0 : 0x9a);
+            out.rgba[i] = (alpha << 24) | (col & 0xffffff);
         }
 }
 
@@ -925,6 +1018,9 @@ bool renderLevelMap(const std::string& levelPath, int game, int lx, int ly, int 
     const MapPalette pal = mapPalette(game);
     std::vector<int> compBuf(iso ? 0 : size_t(w) * size_t(h), -1);
     std::vector<uint8_t> curBuf(iso ? 0 : size_t(w) * size_t(h), 0);
+    // Top-down extras per pixel: floor height, and flags (1 = another floor above, 2 = below, 4 = sector grid line).
+    std::vector<int> hBuf(iso ? 0 : size_t(w) * size_t(h), 0);
+    std::vector<uint8_t> flagBuf(iso ? 0 : size_t(w) * size_t(h), 0);
     for (auto& v : vis) {
         float k = brightness(v);
         bool water = v.f->water;
@@ -933,21 +1029,34 @@ bool renderLevelMap(const std::string& levelPath, int game, int lx, int ly, int 
             int t = int(std::ceil(tile));
             const Component& comp = g.comps[size_t(std::max(0, v.f->comp))];
             bool current = v.f->comp == laraComp;
-            int dy = comp.mean() - ly;
-            uint32_t fill;
-            if (current) fill = water ? pal.water : pal.current;
-            else {
-                float tt = std::clamp(std::fabs(float(dy)) / 4096.0f, 0.0f, 1.0f);
-                float f = dy > 0 ? 0.78f - 0.28f * tt : 0.98f - 0.2f * tt;
-                fill = scaleRgb(water ? pal.water : pal.other, water ? f * 0.8f : f);
-            }
+            // Elevation tint: floors above Lara get lighter, floors below darker, so levels read at a glance.
+            int dy = v.f->h - ly;
+            uint32_t fill = current ? (water ? pal.water : pal.current) : (water ? pal.water : pal.other);
+            if (!current) fill = scaleRgb(fill, water ? 0.8f : 0.92f);
+            float up = std::clamp(-float(dy) / 3072.0f, 0.0f, 1.0f), down = std::clamp(float(dy) / 4096.0f, 0.0f, 1.0f);
+            fill = mixRgb(fill, 0xffffffff, 0.30f * up);
+            fill = mixRgb(fill, 0xff000000, 0.42f * down);
+            (void)comp;
+            uint8_t flags = 0;
+            if (auto it = g.cells.find(cellKey(v.cx, v.cz)); it != g.cells.end())
+                for (const auto& o : it->second) {
+                    if (o.h < v.f->h - 1024) flags |= 1;
+                    if (o.h > v.f->h + 1024) flags |= 2;
+                }
             for (int yy = 0; yy < t; ++yy)
                 for (int xx = 0; xx < t; ++xx) {
                     int px = x0 + xx, py = y0 + yy;
                     if (px < 0 || py < 0 || px >= w || py >= h) continue;
-                    put(px, py, fill);
-                    compBuf[size_t(py) * size_t(w) + size_t(px)] = v.f->comp;
-                    curBuf[size_t(py) * size_t(w) + size_t(px)] = current;
+                    // The floor's own texture, toned to sepia ink on parchment and tinted by elevation.
+                    uint32_t tex = sample(g, *lv, *v.f, (float(xx) + 0.5f) / float(t), (float(yy) + 0.5f) / float(t));
+                    float lum = (0.3f * float((tex >> 16) & 0xff) + 0.59f * float((tex >> 8) & 0xff) + 0.11f * float(tex & 0xff)) / 255.0f;
+                    uint32_t sepia = mixRgb(0xff3e2c18, 0xffc8a46c, std::clamp(lum * 1.25f, 0.0f, 1.0f));
+                    put(px, py, mixRgb(fill, sepia, water ? 0.35f : 0.62f));
+                    size_t idx = size_t(py) * size_t(w) + size_t(px);
+                    compBuf[idx] = v.f->comp;
+                    curBuf[idx] = current;
+                    hBuf[idx] = v.f->h;
+                    flagBuf[idx] = uint8_t(flags | ((xx == 0 || yy == 0) ? 4 : 0));
                 }
             continue;
         }
@@ -997,7 +1106,7 @@ bool renderLevelMap(const std::string& levelPath, int game, int lx, int ly, int 
             if (!open(v.cx - 1, v.cz)) line(wx, wy, nx, ny);
         }
     }
-    if (!iso) stylizeMap(out, compBuf, curBuf, pal, std::max(2, int(tile)));
+    if (!iso) inkMap(out, compBuf, curBuf, hBuf, flagBuf, pal, std::max(2, int(tile)));
     return true;
 }
 
@@ -1039,6 +1148,31 @@ std::vector<LevelSecret> levelSecrets(const std::string& levelPath, int game) {
     for (const auto& s : out)
         if (unique.empty() || unique.back().index != s.index) unique.push_back(s);
     return unique;
+}
+
+}
+
+
+namespace thor {
+
+bool levelSprite(const std::string& levelPath, int game, int objectId, std::vector<uint32_t>& argb, int& w, int& h) {
+    std::string err;
+    std::shared_ptr<Level> lv = level(levelPath, game, &err);
+    if (!lv) return false;
+    auto it = lv->spriteSequences.find(objectId);
+    if (it == lv->spriteSequences.end() || it->second < 0 || size_t(it->second) >= lv->spriteTextures.size()) return false;
+    const Level::SpriteTexture& t = lv->spriteTextures[size_t(it->second)];
+    if (t.w <= 0 || t.h <= 0 || t.x + t.w > 256 || t.y + t.h > 256) return false;
+    std::vector<uint8_t> tile = tileRgba(*lv, t.tile);
+    w = t.w;
+    h = t.h;
+    argb.assign(size_t(w) * size_t(h), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint8_t* px = &tile[(size_t(t.y + y) * 256 + size_t(t.x + x)) * 4];
+            argb[size_t(y) * size_t(w) + size_t(x)] = (uint32_t(px[3]) << 24) | (uint32_t(px[0]) << 16) | (uint32_t(px[1]) << 8) | px[2];
+        }
+    return true;
 }
 
 }

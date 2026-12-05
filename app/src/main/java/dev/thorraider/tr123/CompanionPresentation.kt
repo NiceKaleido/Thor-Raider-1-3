@@ -118,8 +118,10 @@ fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentat
                     }
                 }
             }
-            BronzePanel(Modifier.fillMaxWidth().weight(1f)) {
-                if (tab == "Map") dev.thorraider.tr123.ui.MapPanel(Modifier.fillMaxSize()) else Box(Modifier.verticalScroll(rememberScrollState())) {
+            // The map is its own torn parchment sheet, so it goes without the bronze frame.
+            if (tab == "Map") dev.thorraider.tr123.ui.MapPanel(Modifier.fillMaxWidth().weight(1f))
+            else BronzePanel(Modifier.fillMaxWidth().weight(1f)) {
+                Box(Modifier.verticalScroll(rememberScrollState())) {
                     when (tab) {
                         "Options" -> OptionsPanel(host)
                         "Inventory" -> dev.thorraider.tr123.ui.InventoryPanel()

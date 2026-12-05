@@ -305,6 +305,17 @@ JNIEXPORT jintArray JNICALL Java_dev_thorraider_tr123_NativeBridge_renderLevelMa
     return out;
 }
 
+JNIEXPORT jintArray JNICALL Java_dev_thorraider_tr123_NativeBridge_levelSprite(JNIEnv* env, jobject, jstring jinstall, jint game, jstring jlevel, jint object) {
+    std::vector<uint32_t> px;
+    int w = 0, h = 0;
+    if (!thor::levelSprite(str(env, jinstall) + "/" + str(env, jlevel), game, object, px, w, h)) return nullptr;
+    jintArray out = env->NewIntArray(jsize(px.size() + 2));
+    jint dims[2] = {w, h};
+    env->SetIntArrayRegion(out, 0, 2, dims);
+    env->SetIntArrayRegion(out, 2, jsize(px.size()), reinterpret_cast<const jint*>(px.data()));
+    return out;
+}
+
 JNIEXPORT jintArray JNICALL Java_dev_thorraider_tr123_NativeBridge_levelSecrets(JNIEnv* env, jobject, jstring jinstall, jint game, jstring jlevel) {
     std::string level = str(env, jlevel);
     std::vector<jint> v;

@@ -19,7 +19,9 @@ import dev.thorraider.tr123.NativeBridge
 import kotlinx.coroutines.delay
 
 private const val FRAMES_PER_SECOND = 30
-private const val UNITS_PER_METRE = 419
+// The games print distance / 445 metres; from 1000 m as "%d.%02dkm" of (m / 1000, m % 100), which is what the
+// level-end card shows, so it is copied as is.
+private const val UNITS_PER_METRE = 445
 
 @Composable
 fun StatsPanel() {
@@ -45,7 +47,8 @@ fun StatsPanel() {
         StatRow("Ammo used", s[2].toString())
         StatRow("Hits", s[3].toString())
         StatRow("Health packs used", if (s[7] % 2 == 0) "%.0f".format(medi) else "%.1f".format(medi))
-        StatRow("Distance travelled", "${s[4] / UNITS_PER_METRE}m")
+        val metres = s[4] / UNITS_PER_METRE
+        StatRow("Distance travelled", if (metres >= 1000) "%d.%02dkm".format(metres / 1000, metres % 100) else "${metres}m")
     }
 }
 

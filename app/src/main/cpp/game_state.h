@@ -38,6 +38,7 @@ struct InventoryItem {
 };
 
 std::vector<InventoryItem> readInventory();
+std::vector<std::string> debugItems();
 
 struct LevelStats {
     bool valid = false;
