@@ -66,9 +66,9 @@ private const val ISO_DROP = 2048
 private const val CLIMB = 768
 private val NEIGHBOURS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
 
-private val DOOR_CLOSED = Color(0xFF9A2E1C)
-private val DOOR_OPEN = Color(0xFF3E6B2E)
-private val INTERACT = Color(0xFF2C5C86)
+private val DOOR_CLOSED = Color(0xFFD9442B)
+private val DOOR_OPEN = Color(0xFF4FA35A)
+private val INTERACT = Color(0xFF5AA7D9)
 private val PICKUP = Color(0xFFFFC94A)
 private const val SECRET_REVEAL = 3f
 
@@ -306,6 +306,37 @@ class MapImage(val image: androidx.compose.ui.graphics.ImageBitmap, val originX:
 
 class MapSecret(val cx: Int, val cz: Int, val h: Int, val index: Int)
 
+/**
+ * Doors, locks, puzzle slots and switches as small stills of their own 3D models from the level, rendered once
+ * per object with the same renderer as the inventory.
+ */
+object MapModels {
+    val icons = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
+    private const val PX = 96
+
+    fun key(game: Int, level: String, objectId: Int) = "classic:$game:$objectId:$level"
+
+    /** Renders whatever is loaded; returns true while some icons are still pending. */
+    fun renderPending(keys: Collection<String>): Boolean {
+        var pending = false
+        for (k in keys) {
+            if (icons.containsKey(k) || Models.failed(k)) continue
+            val h = Models.handle(k)
+            if (h == null) {
+                pending = true
+                continue
+            }
+            val buffer = java.nio.ByteBuffer.allocateDirect(PX * PX * 4).order(java.nio.ByteOrder.nativeOrder())
+            if (!NativeBridge.renderModel(h, 0.7f, 0.42f, 0f, PX, buffer)) continue
+            buffer.rewind()
+            val bmp = android.graphics.Bitmap.createBitmap(PX, PX, android.graphics.Bitmap.Config.ARGB_8888)
+            bmp.copyPixelsFromBuffer(buffer)
+            icons[k] = bmp.asImageBitmap()
+        }
+        return pending
+    }
+}
+
 /** In-game sprites of pickups (TR1-3 draw pickups as sprites), loaded from the level file once per object. */
 object MapSprites {
     private val cache = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap?>()
@@ -428,11 +459,21 @@ fun MapPanel(modifier: Modifier = Modifier) {
     val items = MapState.items
     val edge = Classic.stoneDark
     val marker = Classic.torch
-    val compassColor = Classic.bronzeLight
     val floorNear = Color(0xFFE9D8B4)
     val floorLow = Color(0xFF8C7656)
     val floorHigh = Color(0xFFC8B48E)
 
+    val iconGame = ThemeState.runningGame
+    val iconLevel = InventoryState.levelFile
+    val iconKeys = remember(items, iconGame, iconLevel) {
+        items.filter { it.kind in 1..4 }.map { MapModels.key(iconGame, iconLevel, it.objectId) }.distinct()
+    }
+    androidx.compose.runtime.LaunchedEffect(iconKeys) {
+        repeat(40) {
+            if (!MapModels.renderPending(iconKeys)) return@LaunchedEffect
+            delay(250)
+        }
+    }
     Box(modifier.clipToBounds()) {
         if (lara == null) {
             GameText("Not in a level", height = 16.dp, fallback = Classic.body, modifier = Modifier.padding(8.dp))
@@ -512,6 +553,25 @@ fun MapPanel(modifier: Modifier = Modifier) {
                     )
                     continue
                 }
+                val icon = if (it.kind in 1..4) MapModels.icons[MapModels.key(game, levelFile, it.objectId)] else null
+                if (icon != null) {
+                    // The object's own model on a dark disc; the ring says what it is (red closed door, green open
+                    // door, blue lock, slot or switch).
+                    val ring = when (it.kind) {
+                        1 -> if (it.state == 0) DOOR_CLOSED else DOOR_OPEN
+                        else -> INTERACT
+                    }
+                    val size = (r * 3.6f).coerceAtLeast(30f)
+                    drawCircle(Color.Black.copy(alpha = 0.6f), size * 0.58f, p)
+                    drawCircle(ring, size * 0.58f, p, style = Stroke(2.5f))
+                    drawImage(
+                        icon,
+                        dstOffset = androidx.compose.ui.unit.IntOffset((p.x - size / 2).toInt(), (p.y - size / 2).toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(size.toInt(), size.toInt()),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+                    )
+                    continue
+                }
                 when (it.kind) {
                     1 -> drawDoor(p, r * 1.1f, if (it.state == 0) DOOR_CLOSED else DOOR_OPEN)
                     2 -> drawBadge(p, r * 1.15f, INTERACT)
@@ -531,9 +591,7 @@ fun MapPanel(modifier: Modifier = Modifier) {
             val len = kotlin.math.sqrt(raw.x * raw.x + raw.y * raw.y).coerceAtLeast(0.001f)
             val s = ((if (iso) ISO_TILE * zoom else cell) * 0.9f).coerceAtLeast(11f)
             drawLaraMarker(p, raw / len, s, marker)
-            if (!iso) drawCompass(Offset(size.width - 28.dp.toPx(), 46.dp.toPx()), 15.dp.toPx(), compassColor)
         }
-        if (!iso) GameText("N", height = 13.dp, fallback = Classic.heading, modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 22.dp))
         FlowRow(
             // A dark ink chip, so the game's golden letters stay crisp on the parchment.
             Modifier.align(Alignment.TopStart).padding(10.dp)
@@ -552,7 +610,7 @@ fun MapPanel(modifier: Modifier = Modifier) {
                 drawCircle(INK.copy(alpha = 0.7f), r * 0.85f, p, style = Stroke(1.5f))
             }
         }
-        Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.align(Alignment.BottomEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.End) {
             MapButton(MapIcon.UP) {
                 Feedback.tick()
                 MapState.floorOffset -= FLOOR_STEP
@@ -654,13 +712,13 @@ private fun MapButton(icon: MapIcon, enabled: Boolean = true, onClick: () -> Uni
     val tint = Classic.bronzeLight
     val deep = ThemeState.palette.accentDeep
     Box(
-        Modifier.size(38.dp)
+        Modifier.size(30.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .mapPlate()
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(20.dp)) {
+        Canvas(Modifier.size(15.dp)) {
             val w = size.width
             val c = center
             val stroke = Stroke(width = w * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -709,18 +767,6 @@ private fun Legend(label: String, mark: DrawScope.(Offset, Float) -> Unit) {
 private val PARCHMENT_LIGHT = Color(0xFFE2CC9C)
 private val PARCHMENT_DARK = Color(0xFFB08C58)
 private val INK = Color(0xFF2B1B0D)
-
-private fun DrawScope.drawCompass(at: Offset, s: Float, color: Color) {
-    val needle = Path().apply {
-        moveTo(at.x, at.y - s)
-        lineTo(at.x + s * 0.32f, at.y + s * 0.15f)
-        lineTo(at.x, at.y - s * 0.05f)
-        lineTo(at.x - s * 0.32f, at.y + s * 0.15f)
-        close()
-    }
-    drawPath(needle, color)
-    drawLine(color, Offset(at.x, at.y), Offset(at.x, at.y + s * 0.7f), s * 0.12f, StrokeCap.Round)
-}
 
 /** Lara: a white arrowhead with an ink outline, a soft light around her and a faint cone where she looks. */
 private fun DrawScope.drawLaraMarker(p: Offset, dir: Offset, s: Float, accent: Color) {
