@@ -4,6 +4,16 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+### Fixed
+- Stats tab: kills, distance, ammo, hits, secrets and health packs now come from the same values the level-end card shows, and distance uses the game's own formula (it was about 15% off, and "kills" showed the pickup count).
+- Map: picked-up items disappear, found secrets are marked found, and items that are not in the level (TR1's save crystals) or not spawned yet are no longer shown.
+
+### Changed
+- Map: floors are drawn from the level's own floor textures in sepia ink, with contour lines on steps, shaded cliffs and hatching where another floor lies above (diagonal) or below (dots). Pickups show as their in-game sprites, doors, locks and switches as ink symbols, Lara as a white arrow with a view cone, and a compass marks north.
+- The game's own font is used throughout the lower screen and launcher (options, Steam, saves, achievements, item names), and the medikit counts use the game's HUD digits.
+- Panel frames: a metal rim with an inner line, corner ornaments per game and clasps.
+- Options are grouped by topic (lower screen, look, controls, startup, Steam, achievements, updates, game files, translation), every lower-screen tab can be switched off, and all buttons share one style.
+
 ## [0.2.0] - 2026-12-04
 
 ### Upgrading

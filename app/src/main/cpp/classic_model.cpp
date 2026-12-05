@@ -739,9 +739,7 @@ struct MapPalette {
 
 MapPalette mapPalette(int game) {
     switch (game) {
-    case 2: return {0xffaaa572, 0xff8e8a5c, 0xff4f8a92, 0xff1e2010};
-    case 3: return {0xffc0906a, 0xffa0765a, 0xff4d8a92, 0xff2e140a};
-    default: return {0xffb8975f, 0xff9b7f52, 0xff4f8796, 0xff2b1b0d};
+    default: return {0xffb8975f, 0xff9b7f52, 0xff4f8796, 0xff2b1b0d}; // one sepia ink palette for all three games
     }
 }
 

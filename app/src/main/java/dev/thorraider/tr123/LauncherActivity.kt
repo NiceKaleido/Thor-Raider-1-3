@@ -33,6 +33,7 @@ import dev.thorraider.tr123.ui.BronzePanel
 import dev.thorraider.tr123.ui.Classic
 import dev.thorraider.tr123.ui.ClassicTheme
 import dev.thorraider.tr123.ui.GameText
+import dev.thorraider.tr123.ui.GameParagraph
 import dev.thorraider.tr123.ui.OptionsPanel
 import dev.thorraider.tr123.ui.stoneBackground
 
@@ -78,19 +79,20 @@ class LauncherActivity : ComponentActivity() {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GameText("Thor Raider", height = 40.dp, fallback = Classic.title.copy(fontSize = 44.sp))
                     GameText("Remastered I  II  III", height = 18.dp, fallback = Classic.heading)
-                    Text(
+                    GameParagraph(
                         when {
                             !settings.installLooksValid() -> "Choose your game folder in the options" + if (hasSecond) " on the lower screen." else "."
                             AppState.status.isNotEmpty() -> AppState.status
                             else -> "Game files found."
                         },
-                        style = Classic.body,
+                        height = 13.dp,
+                        fallback = Classic.body,
                     )
                     if (AppState.busy) LinearProgressIndicator(progress = { AppState.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
-                    if (hasSecond) Text("Options are on the lower screen.", style = Classic.small)
+                    if (hasSecond) GameParagraph("Options are on the lower screen.", height = 11.dp, fallback = Classic.small)
                     val update = dev.thorraider.tr123.update.Updater.release
                     if (update != null && dev.thorraider.tr123.update.Updater.newer(update.version, dev.thorraider.tr123.update.Updater.installedVersion(this@LauncherActivity))) {
-                        Text("Version ${update.version} is available: Options → App updates.", style = Classic.small.copy(color = Classic.torch))
+                        GameParagraph("Version ${update.version} is available: Options → App updates.", height = 11.dp, fallback = Classic.small.copy(color = Classic.torch))
                     }
                 }
                 Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -111,27 +113,13 @@ class LauncherActivity : ComponentActivity() {
     }
 }
 
+// Both launcher buttons use the same game-styled button as the rest of the app, only in different sizes.
 @Composable
 fun BigButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(72.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Classic.bronze, contentColor = Classic.stoneDark),
-        shape = CutCornerShape(10.dp),
-    ) {
-        Text(label.uppercase(), style = Classic.heading.copy(color = Classic.stoneDark, fontSize = 24.sp))
-    }
+    dev.thorraider.tr123.ui.GameButton(label, Modifier.fillMaxWidth().height(72.dp), enabled = enabled, textHeight = 26.dp, onClick = onClick)
 }
 
 @Composable
 fun ClassicButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = Classic.bronze, contentColor = Classic.stoneDark),
-        shape = CutCornerShape(6.dp),
-    ) {
-        Text(label.uppercase(), style = Classic.body.copy(color = Classic.stoneDark))
-    }
+    dev.thorraider.tr123.ui.GameButton(label, enabled = enabled, textHeight = 15.dp, onClick = onClick)
 }

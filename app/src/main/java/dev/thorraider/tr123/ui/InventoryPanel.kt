@@ -243,10 +243,10 @@ private fun ItemCard(item: InvItem, game: Int, status: LaraStatus, expanded: Boo
                 val view = modelView(item)
                 modelKey(game, item.objectId, item.model, aligned = item.gunName == null)?.let { RotatingModel(it, 84.dp, spin = false, yaw0 = view.yaw, pitch = view.pitch, objectPitch = view.objectPitch) }
                 countText(item, game, status)?.let {
-                    Text(it, style = Classic.body.copy(fontSize = 14.sp, color = Classic.parchment), modifier = Modifier.align(Alignment.BottomEnd))
+                    GameParagraph(it, height = 13.dp, fallback = Classic.body.copy(fontSize = 14.sp, color = Classic.parchment), modifier = Modifier.align(Alignment.BottomEnd))
                 }
             }
-            Text(item.title(game), style = Classic.small.copy(color = Classic.parchment, fontSize = 12.sp), textAlign = TextAlign.Center, maxLines = 2)
+            GameParagraph(item.title(game), height = 10.dp, fallback = Classic.small.copy(color = Classic.parchment, fontSize = 12.sp))
         }
         return
     }
@@ -259,7 +259,7 @@ private fun ItemCard(item: InvItem, game: Int, status: LaraStatus, expanded: Boo
         modelKey(game, item.objectId, item.model, aligned = item.gunName == null)?.let { RotatingModel(it, 110.dp, yaw0 = view.yaw, pitch = view.pitch, objectPitch = view.objectPitch) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             GameText(item.title(game), height = 19.dp, fallback = Classic.heading)
-            countText(item, game, status)?.let { Text(if (item.gunType(game) > 0) "Ammo $it" else "Quantity $it", style = Classic.small) }
+            countText(item, game, status)?.let { GameParagraph(if (item.gunType(game) > 0) "Ammo $it" else "Quantity $it", height = 11.dp, fallback = Classic.small) }
             when {
                 item.usable -> GameButton(actionLabel(item, game, status), enabled = status.health > 0) { InventoryState.use(item, game, status) }
                 item.category == InvCategory.KEYS -> {
@@ -267,7 +267,7 @@ private fun ItemCard(item: InvItem, game: Int, status: LaraStatus, expanded: Boo
                         Feedback.choose()
                         NativeBridge.chooseItem(item.objectId)
                     }
-                    Text("Stand at the lock or slot, then press Use", style = Classic.small)
+                    GameParagraph("Stand at the lock or slot, then press Use", height = 11.dp, fallback = Classic.small)
                 }
                 else -> {}
             }

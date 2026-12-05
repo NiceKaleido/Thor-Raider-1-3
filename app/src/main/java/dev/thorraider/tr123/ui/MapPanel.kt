@@ -428,20 +428,12 @@ fun MapPanel(modifier: Modifier = Modifier) {
     val items = MapState.items
     val edge = Classic.stoneDark
     val marker = Classic.torch
+    val compassColor = Classic.bronzeLight
     val floorNear = Color(0xFFE9D8B4)
     val floorLow = Color(0xFF8C7656)
     val floorHigh = Color(0xFFC8B48E)
 
-    val torn = remember { TornShape() }
-    Box(
-        modifier
-            .drawWithCache {
-                val outline = torn.createOutline(size, layoutDirection, this)
-                val path = (outline as androidx.compose.ui.graphics.Outline.Generic).path
-                onDrawBehind { drawParchment(path) }
-            }
-            .clip(torn),
-    ) {
+    Box(modifier.clipToBounds()) {
         if (lara == null) {
             GameText("Not in a level", height = 16.dp, fallback = Classic.body, modifier = Modifier.padding(8.dp))
             return@Box
@@ -539,11 +531,15 @@ fun MapPanel(modifier: Modifier = Modifier) {
             val len = kotlin.math.sqrt(raw.x * raw.x + raw.y * raw.y).coerceAtLeast(0.001f)
             val s = ((if (iso) ISO_TILE * zoom else cell) * 0.9f).coerceAtLeast(11f)
             drawLaraMarker(p, raw / len, s, marker)
-            if (!iso) drawCompass(Offset(size.width - 28.dp.toPx(), 46.dp.toPx()), 15.dp.toPx())
+            if (!iso) drawCompass(Offset(size.width - 28.dp.toPx(), 46.dp.toPx()), 15.dp.toPx(), compassColor)
         }
-        if (!iso) GameText("N", height = 13.dp, fallback = Classic.heading, ink = INK, modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 22.dp))
+        if (!iso) GameText("N", height = 13.dp, fallback = Classic.heading, modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 22.dp))
         FlowRow(
-            Modifier.align(Alignment.TopStart).padding(10.dp).mapPlate().padding(horizontal = 8.dp, vertical = 4.dp),
+            // A dark ink chip, so the game's golden letters stay crisp on the parchment.
+            Modifier.align(Alignment.TopStart).padding(10.dp)
+                .background(ThemeState.palette.stoneDark.copy(alpha = 0.85f), plateShape)
+                .border(BorderStroke(1.dp, ThemeState.palette.accentDeep), plateShape)
+                .padding(horizontal = 8.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -551,7 +547,10 @@ fun MapPanel(modifier: Modifier = Modifier) {
             Legend("Open door") { p, r -> drawDoor(p, r, DOOR_OPEN) }
             Legend("Lock") { p, r -> drawBadge(p, r * 0.9f, INTERACT) }
             Legend("Switch") { p, r -> drawSwitch(p, r * 0.9f, INTERACT) }
-            Legend("Pickup") { p, r -> drawPickup(p, r * 0.65f, PICKUP) }
+            Legend("Pickup") { p, r ->
+                drawCircle(Brush.radialGradient(listOf(PICKUP.copy(alpha = 0.8f), PICKUP.copy(alpha = 0.3f), Color.Transparent), center = p, radius = r * 1.2f), r * 1.2f, p)
+                drawCircle(INK.copy(alpha = 0.7f), r * 0.85f, p, style = Stroke(1.5f))
+            }
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
             MapButton(MapIcon.UP) {
@@ -643,17 +642,17 @@ private enum class MapIcon { UP, DOWN, PLUS, MINUS, FOLLOW }
 
 private val plateShape = CutCornerShape(6.dp)
 
-// Controls on the map look like scraps of the same parchment, inked at the edge.
 private fun Modifier.mapPlate(): Modifier = composed {
-    this.shadow(3.dp, plateShape)
-        .background(Brush.verticalGradient(listOf(PARCHMENT_LIGHT, PARCHMENT_DARK)), plateShape)
-        .border(BorderStroke(1.5.dp, INK.copy(alpha = 0.85f)), plateShape)
+    val p = ThemeState.palette
+    this.shadow(4.dp, plateShape)
+        .background(Brush.verticalGradient(listOf(p.stone, p.stoneDark)), plateShape)
+        .border(BorderStroke(1.5.dp, Brush.linearGradient(listOf(p.accentLight, p.accent, p.accentDeep))), plateShape)
 }
 
 @Composable
 private fun MapButton(icon: MapIcon, enabled: Boolean = true, onClick: () -> Unit) {
-    val tint = INK
-    val deep = PARCHMENT_LIGHT
+    val tint = Classic.bronzeLight
+    val deep = ThemeState.palette.accentDeep
     Box(
         Modifier.size(38.dp)
             .alpha(if (enabled) 1f else 0.4f)
@@ -701,76 +700,17 @@ private fun MapButton(icon: MapIcon, enabled: Boolean = true, onClick: () -> Uni
 @Composable
 private fun Legend(label: String, mark: DrawScope.(Offset, Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.size(11.dp)) { mark(center, size.width * 0.42f) }
-        GameText(label, height = 9.dp, fallback = Classic.small, ink = INK)
+        Canvas(Modifier.size(12.dp)) { mark(center, size.width * 0.42f) }
+        GameText(label, height = 10.dp, fallback = Classic.small)
     }
 }
 
 
-/** A sheet of paper with torn, uneven edges: small random notches along every side and clipped corners. */
-class TornShape(private val seed: Int = 11) : androidx.compose.ui.graphics.Shape {
-    override fun createOutline(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
-        val rnd = kotlin.random.Random(seed)
-        val step = with(density) { 9.dp.toPx() }
-        val depth = with(density) { 5.dp.toPx() }
-        val path = Path()
-        fun edge(x0: Float, y0: Float, x1: Float, y1: Float, nx: Float, ny: Float, first: Boolean) {
-            val len = kotlin.math.hypot(x1 - x0, y1 - y0)
-            val n = (len / step).toInt().coerceAtLeast(2)
-            for (i in 0..n) {
-                val t = i / n.toFloat()
-                // Mostly small jitter, now and then a deeper tear.
-                val d = depth * (rnd.nextFloat() * 0.8f + if (rnd.nextFloat() < 0.12f) 1.4f else 0f)
-                val x = x0 + (x1 - x0) * t + nx * d
-                val y = y0 + (y1 - y0) * t + ny * d
-                if (first && i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-        }
-        val w = size.width
-        val h = size.height
-        val c = depth * 2.2f
-        edge(c, 0f, w - c, 0f, 0f, 1f, true)
-        edge(w, c, w, h - c, -1f, 0f, false)
-        edge(w - c, h, c, h, 0f, -1f, false)
-        edge(0f, h - c, 0f, c, 1f, 0f, false)
-        path.close()
-        return androidx.compose.ui.graphics.Outline.Generic(path)
-    }
-}
+private val PARCHMENT_LIGHT = Color(0xFFE2CC9C)
+private val PARCHMENT_DARK = Color(0xFFB08C58)
+private val INK = Color(0xFF2B1B0D)
 
-// Parchment per theme: I warm tan, II a cooler olive paper, III reddish clay.
-private val PARCHMENT_LIGHT get() = when (ThemeState.activeGame) { 2 -> Color(0xFFD9D4A8); 3 -> Color(0xFFE6C6A0); else -> Color(0xFFE2CC9C) }
-private val PARCHMENT_DARK get() = when (ThemeState.activeGame) { 2 -> Color(0xFF9E9A64); 3 -> Color(0xFFB27A52); else -> Color(0xFFB08C58) }
-private val INK get() = when (ThemeState.activeGame) { 2 -> Color(0xFF1E2010); 3 -> Color(0xFF2E140A); else -> Color(0xFF2B1B0D) }
-
-/** Aged parchment: warm gradient, a faint masonry pattern, stains and a burnt rim along the torn edge. */
-private fun DrawScope.drawParchment(outline: Path) {
-    drawPath(outline, Brush.radialGradient(listOf(PARCHMENT_LIGHT, PARCHMENT_DARK), center = center, radius = maxOf(size.width, size.height) * 0.7f))
-    val rnd = kotlin.random.Random(5)
-    val brick = 22.dp.toPx()
-    var y = 0f
-    var row = 0
-    while (y < size.height) {
-        drawLine(INK.copy(alpha = 0.06f), Offset(0f, y), Offset(size.width, y), 1f)
-        var x = if (row % 2 == 0) 0f else brick
-        while (x < size.width) {
-            drawLine(INK.copy(alpha = 0.05f), Offset(x, y), Offset(x, y + brick), 1f)
-            x += brick * 2
-        }
-        y += brick
-        row++
-    }
-    repeat(14) {
-        val c = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)
-        val r = (18 + rnd.nextFloat() * 70).dp.toPx()
-        drawCircle(Brush.radialGradient(listOf(Color(0x22704A1E), Color.Transparent), center = c, radius = r), r, c)
-    }
-    drawPath(outline, Brush.radialGradient(listOf(Color.Transparent, Color(0x55301806)), center = center, radius = maxOf(size.width, size.height) * 0.62f))
-    drawPath(outline, Color(0xAA3A2210), style = Stroke(width = 3.dp.toPx()))
-    drawPath(outline, Color(0x55130800), style = Stroke(width = 7.dp.toPx()))
-}
-
-private fun DrawScope.drawCompass(at: Offset, s: Float) {
+private fun DrawScope.drawCompass(at: Offset, s: Float, color: Color) {
     val needle = Path().apply {
         moveTo(at.x, at.y - s)
         lineTo(at.x + s * 0.32f, at.y + s * 0.15f)
@@ -778,8 +718,8 @@ private fun DrawScope.drawCompass(at: Offset, s: Float) {
         lineTo(at.x - s * 0.32f, at.y + s * 0.15f)
         close()
     }
-    drawPath(needle, INK)
-    drawLine(INK, Offset(at.x, at.y), Offset(at.x, at.y + s * 0.7f), s * 0.12f, StrokeCap.Round)
+    drawPath(needle, color)
+    drawLine(color, Offset(at.x, at.y), Offset(at.x, at.y + s * 0.7f), s * 0.12f, StrokeCap.Round)
 }
 
 /** Lara: a white arrowhead with an ink outline, a soft light around her and a faint cone where she looks. */

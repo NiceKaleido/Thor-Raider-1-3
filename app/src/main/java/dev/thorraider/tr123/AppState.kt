@@ -35,6 +35,7 @@ object AppState {
     var lowerScreen by mutableStateOf(true)
     var hideGameHud by mutableStateOf(true)
     var achievementsTab by mutableStateOf(false)
+    var hiddenTabs by mutableStateOf<Set<String>>(emptySet())
 
     val gameHudHidden: Boolean get() = lowerScreen && hideGameHud
 
@@ -89,6 +90,7 @@ object AppState {
         lowerScreen = s.lowerScreen
         hideGameHud = s.hideGameHud
         achievementsTab = s.achievementsTab
+        hiddenTabs = s.hiddenTabs
         dev.thorraider.tr123.steam.SteamAchievements.tabEnabled = s.achievementsTab
         dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = s.achievementSync
     }

@@ -55,10 +55,10 @@ fun AchievementsPanel() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(6.dp)) {
         if (list.isEmpty()) {
             if (SteamAchievements.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Classic.torch)
-            if (SteamAchievements.status.isNotEmpty()) Text(SteamAchievements.status, style = Classic.small.copy(color = Classic.parchment))
+            if (SteamAchievements.status.isNotEmpty()) GameParagraph(SteamAchievements.status, height = 11.dp, fallback = Classic.small.copy(color = Classic.parchment))
             if (local.isNotEmpty()) {
                 SectionTitle("Unlocked here")
-                local.sorted().forEach { Text(it, style = Classic.body) }
+                local.sorted().forEach { GameParagraph(it, height = 13.dp, fallback = Classic.body) }
             } else if (!SteamAchievements.loading) {
                 GameText("No achievements yet", height = 16.dp, fallback = Classic.body)
             }
@@ -70,10 +70,10 @@ fun AchievementsPanel() {
             GameText("$unlocked / ${list.size}", height = 17.dp, fallback = Classic.heading)
         }
         if (SteamAchievements.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Classic.torch)
-        if (SteamAchievements.status.isNotEmpty()) Text(SteamAchievements.status, style = Classic.small.copy(color = Classic.parchment))
+        if (SteamAchievements.status.isNotEmpty()) GameParagraph(SteamAchievements.status, height = 11.dp, fallback = Classic.small.copy(color = Classic.parchment))
         val pending = SteamAchievements.pending.size
         if (pending > 0 && !settings.achievementSync) {
-            Text("$pending unlocked here but not on Steam. Turn on Steam sync in Options to send them.", style = Classic.small)
+            GameParagraph("$pending unlocked here but not on Steam. Turn on Steam sync in Options to send them.", height = 11.dp, fallback = Classic.small)
         }
         list.sortedWith(compareByDescending<SteamAchievements.Achievement> { it.unlockedOnSteam || it.apiName in local }.thenByDescending { it.steamUnlockTime })
             .forEach { AchievementRow(it, it.apiName in local) }
@@ -96,14 +96,14 @@ private fun AchievementRow(a: SteamAchievements.Achievement, unlockedHere: Boole
             if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(48.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (secret) "Hidden achievement" else a.name.ifEmpty { a.apiName }, style = Classic.body.copy(color = if (unlocked) Classic.bronzeLight else Classic.parchment))
-            if (!secret && a.description.isNotEmpty()) Text(a.description, style = Classic.small)
+            GameParagraph(if (secret) "Hidden achievement" else a.name.ifEmpty { a.apiName }, height = 13.dp, fallback = Classic.body.copy(color = if (unlocked) Classic.bronzeLight else Classic.parchment))
+            if (!secret && a.description.isNotEmpty()) GameParagraph(a.description, height = 11.dp, fallback = Classic.small)
             val state = when {
                 a.unlockedOnSteam -> "Unlocked " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(a.steamUnlockTime * 1000L))
                 unlockedHere -> "Unlocked here, not on Steam yet"
                 else -> null
             }
-            if (state != null) Text(state, style = Classic.small.copy(color = Classic.torch))
+            if (state != null) GameParagraph(state, height = 11.dp, fallback = Classic.small.copy(color = Classic.torch))
         }
     }
 }

@@ -65,6 +65,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("hideGameHud", true)
         set(v) = prefs.edit().putBoolean("hideGameHud", v).apply()
 
+    // Lower-screen tabs the player switched off (Options always stays).
+    var hiddenTabs: Set<String>
+        get() = prefs.getStringSet("hiddenTabs", emptySet())?.toSet() ?: emptySet()
+        set(v) = prefs.edit().putStringSet("hiddenTabs", v).apply()
+
     var achievementsTab: Boolean
         get() = prefs.getBoolean("achievementsTab", false)
         set(v) = prefs.edit().putBoolean("achievementsTab", v).apply()

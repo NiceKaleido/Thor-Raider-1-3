@@ -124,7 +124,7 @@ fun SavesPanel() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     GameText("Quick slot ${quickSlot + 1}", height = 17.dp, fallback = Classic.heading)
-                    Text(if (quick?.used == true) "${quick.title}   ${quick.time}   save #${quick.number}" else "Empty", style = Classic.small)
+                    GameParagraph(if (quick?.used == true) "${quick.title}   ${quick.time}   save #${quick.number}" else "Empty", height = 11.dp, fallback = Classic.small)
                 }
                 if (message.isNotEmpty()) GameText(message, height = 14.dp, fallback = Classic.body)
             }
@@ -151,15 +151,15 @@ fun SavesPanel() {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${s.slot + 1}", style = Classic.body.copy(color = Classic.muted), modifier = Modifier.width(34.dp))
+                        GameParagraph("${s.slot + 1}", height = 13.dp, fallback = Classic.body.copy(color = Classic.muted), modifier = Modifier.width(34.dp))
                         if (s.used) {
                             GameText(s.title, height = 14.dp, fallback = Classic.body, modifier = Modifier.weight(1f))
-                            Text(s.time, style = Classic.small)
+                            GameParagraph(s.time, height = 11.dp, fallback = Classic.small)
                         } else {
-                            Text("Empty", style = Classic.small, modifier = Modifier.weight(1f))
+                            GameParagraph("Empty", height = 11.dp, fallback = Classic.small, modifier = Modifier.weight(1f))
                         }
                         Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
-                            if (s.slot == quickSlot) Text("QUICK", style = Classic.small.copy(color = Classic.torch, fontSize = 11.sp))
+                            if (s.slot == quickSlot) GameParagraph("QUICK", height = 11.dp, fallback = Classic.small.copy(color = Classic.torch, fontSize = 11.sp))
                         }
                     }
                     if (isSel) {
@@ -176,9 +176,10 @@ fun SavesPanel() {
                                 }
                             }
                             else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
+                                GameParagraph(
                                     if (pending == Pending.LOAD) "Load this save? Unsaved progress is lost." else "Overwrite this save?",
-                                    style = Classic.small.copy(color = Classic.parchment),
+                                    height = 11.dp,
+                                    fallback = Classic.small.copy(color = Classic.parchment),
                                     modifier = Modifier.weight(1f),
                                 )
                                 GameButton(if (pending == Pending.LOAD) "Load" else "Overwrite", textHeight = 15.dp) {
@@ -196,7 +197,7 @@ fun SavesPanel() {
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Game menus", style = Classic.small, modifier = Modifier.weight(1f))
+            GameParagraph("Game menus", height = 11.dp, fallback = Classic.small, modifier = Modifier.weight(1f))
             GameButton("Save menu", enabled = inLevel, textHeight = 14.dp) {
                 Feedback.tick()
                 AppState.optionsOpen = false

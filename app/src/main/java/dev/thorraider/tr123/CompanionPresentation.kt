@@ -86,9 +86,10 @@ class CompanionPresentation(val host: ComponentActivity, display: android.view.D
 
 @Composable
 fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentation) {
-    val tabs = if (AppState.achievementsTab) listOf("Inventory", "Map", "Saves", "Stats", "Trophies", "Options") else listOf("Inventory", "Map", "Saves", "Stats", "Options")
+    val tabs = listOf("Inventory", "Map", "Saves", "Stats").filter { it !in AppState.hiddenTabs } +
+        (if (AppState.achievementsTab) listOf("Trophies") else emptyList()) + "Options"
     var tab by remember { mutableStateOf("Inventory") }
-    LaunchedEffect(AppState.achievementsTab) { if (!AppState.achievementsTab && tab == "Trophies") tab = "Inventory" }
+    LaunchedEffect(tabs) { if (tab !in tabs) tab = tabs.first() }
     LaunchedEffect(AppState.optionsOpen) {
         tab = if (AppState.optionsOpen) "Options" else if (tab == "Options") "Inventory" else tab
     }
@@ -118,10 +119,8 @@ fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentat
                     }
                 }
             }
-            // The map is its own torn parchment sheet, so it goes without the bronze frame.
-            if (tab == "Map") dev.thorraider.tr123.ui.MapPanel(Modifier.fillMaxWidth().weight(1f))
-            else BronzePanel(Modifier.fillMaxWidth().weight(1f)) {
-                Box(Modifier.verticalScroll(rememberScrollState())) {
+            BronzePanel(Modifier.fillMaxWidth().weight(1f)) {
+                if (tab == "Map") dev.thorraider.tr123.ui.MapPanel(Modifier.fillMaxSize()) else Box(Modifier.verticalScroll(rememberScrollState())) {
                     when (tab) {
                         "Options" -> OptionsPanel(host)
                         "Inventory" -> dev.thorraider.tr123.ui.InventoryPanel()

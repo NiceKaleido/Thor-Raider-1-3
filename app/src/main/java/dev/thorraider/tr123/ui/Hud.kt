@@ -298,11 +298,8 @@ fun HudStrip(modifier: Modifier = Modifier) {
                 modelKey(game, medi.objectId, medi.model, aligned = false)?.let { key ->
                     RotatingModel(key, 58.dp, spin = false, yaw0 = mediView.yaw, pitch = mediView.pitch, objectPitch = mediView.objectPitch)
                 }
-                Text(
-                    medi.qty.toString(),
-                    style = Classic.body.copy(fontSize = 15.sp, color = Color.White),
-                    modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = 0.75f), CircleShape).padding(horizontal = 6.dp),
-                )
+                // The count in the game's own HUD digits (classic or modern, following the graphics mode).
+                HudNumber(medi.qty, 20.dp, Modifier.align(Alignment.BottomEnd))
             }
         }
     }

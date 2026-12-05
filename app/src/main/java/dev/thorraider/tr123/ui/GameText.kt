@@ -133,3 +133,38 @@ fun GameText(text: String, height: Dp, fallback: TextStyle, modifier: Modifier =
     }
 }
 
+
+/**
+ * Multi-line text in the game's font: wraps at word boundaries to the available width (and at '\n').
+ * Falls back to [fallback] while the font is not loaded.
+ */
+@Composable
+fun GameParagraph(text: String, height: Dp, fallback: TextStyle, modifier: Modifier = Modifier, ink: androidx.compose.ui.graphics.Color? = null) {
+    val font = GameFonts.get(ThemeState.activeGame)
+    if (font == null) {
+        Text(text, style = if (ink != null) fallback.copy(color = ink) else fallback, modifier = modifier)
+        return
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val scale = with(density) { height.toPx() } / font.capHeight
+        val spacing = font.capHeight * 0.06f
+        fun widthOf(s: String): Float = s.fold(0f) { acc, c -> acc + (font.glyphs[c]?.let { it.w + spacing } ?: font.spaceWidth.toFloat()) } * scale
+        val maxPx = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.MAX_VALUE
+        val lines = ArrayList<String>()
+        for (para in text.split('\n')) {
+            var line = ""
+            for (word in para.split(' ')) {
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (line.isNotEmpty() && widthOf(candidate) > maxPx) {
+                    lines.add(line)
+                    line = word
+                } else line = candidate
+            }
+            lines.add(line)
+        }
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(height * 0.3f)) {
+            for (l in lines) GameText(l, height, fallback, ink = ink)
+        }
+    }
+}
