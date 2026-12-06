@@ -82,6 +82,18 @@ class GameActivity : ComponentActivity(), SurfaceHolder.Callback {
         }
     }
 
+    // The lower screen belongs to the visible game: close it when the app goes to the background (home button,
+    // app switcher) and bring it back when the game returns. Until now it stayed up after minimising.
+    override fun onStart() {
+        super.onStart()
+        AppState.openCompanion(this)
+    }
+
+    override fun onStop() {
+        AppState.closeCompanion(this)
+        super.onStop()
+    }
+
     override fun onDestroy() {
         AppState.closeCompanion(this)
         if (current === this) current = null
