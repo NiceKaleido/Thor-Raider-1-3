@@ -231,15 +231,13 @@ fun HudNumber(value: Int, height: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-// The games' own bar colours (identical in I-III), read from their bar drawing code: the modern-graphics colour
-// records the bars pass to the shared bar routine, and the colour constants of the classic drawing path.
-private val healthColors get() = if (ThemeState.classic) listOf(Color(0xFF705C2C), Color(0xFFA47848), Color(0xFF584400), Color(0xFF503014))
-    else listOf(Color(0xFFB08540), Color(0xFFA47848))
+// TR1's bar colours (the remaster draws the bars the same in classic and modern graphics): bronze health and
+// sea-green air, from the colour records the game passes to its bar routine.
+private val healthColors = listOf(Color(0xFFB08540), Color(0xFFA47848))
 private val poisonColors = listOf(Color(0xFF00FF00), Color(0xFF00C000), Color(0xFF008000))
-private val airColors get() = if (ThemeState.classic) listOf(Color(0xFF647464), Color(0xFF5CA09C), Color(0xFF4C504C), Color(0xFF303030))
-    else listOf(Color(0xFF859A85), Color(0xFF5CA09C))
+private val airColors = listOf(Color(0xFF859A85), Color(0xFF5CA09C))
 // TR3 sprint runs from red on the left to yellow on the right.
-private val sprintColors get() = if (ThemeState.classic) listOf(Color(0xFFC00000), Color(0xFFC0C000)) else listOf(Color(0xFFF00000), Color(0xFFF0F000))
+private val sprintColors = listOf(Color(0xFFF00000), Color(0xFFF0F000))
 
 @Composable
 fun GameBar(value: Int, max: Int, colors: List<Color>, modifier: Modifier = Modifier, horizontal: Boolean = false, tr2: List<Color>? = null) {
