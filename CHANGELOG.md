@@ -4,6 +4,8 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Fixed
 - The lower screen now closes when the app goes to the background (Home or app switcher) and comes back with the game; before, it stayed on the second screen.
 - Stats tab: kills, distance, ammo, hits, secrets and health packs now come from the same values the level-end card shows, and distance uses the game's own formula (it was about 15% off, and "kills" showed the pickup count).
