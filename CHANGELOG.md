@@ -12,7 +12,7 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 - Map: floors are drawn from the level's own floor textures in sepia ink, with contour lines on steps, shaded cliffs and hatching where another floor lies above (diagonal) or below (dots). Pickups show as their in-game sprites, doors, locks and switches as ink symbols, Lara as a white arrow with a view cone, and a compass marks north.
 - The game's own font is used throughout the lower screen and launcher (options, Steam, saves, achievements, item names), and the medikit counts use the game's HUD digits.
 - Map: doors, locks, puzzle slots and switches are parchment tokens stamped in the map's sepia ink (red closed door, green open door, keyhole, slot, lever); Lara is a plain white arrow; the compass is gone and the map buttons are smaller.
-- Lower-screen bars use the games' own colours (bronze health, sea-green air, red-to-yellow TR3 sprint), following classic or modern graphics.
+- Lower-screen bars look like the games' own: TR1 bronze health and sea-green air; TR2 and TR3 with their shaded teal-grey frame, red-to-green health, teal-to-green air and TR3's red-to-yellow sprint, measured from the games.
 - Panel frames: a metal rim with an inner line, corner ornaments per game and clasps.
 - Options are grouped by topic (lower screen, look, controls, startup, Steam, achievements, updates, game files, translation), every lower-screen tab can be switched off, and all buttons share one style.
 

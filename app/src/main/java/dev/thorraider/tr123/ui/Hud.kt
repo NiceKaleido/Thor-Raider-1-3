@@ -242,9 +242,13 @@ private val airColors get() = if (ThemeState.classic) listOf(Color(0xFF647464), 
 private val sprintColors get() = if (ThemeState.classic) listOf(Color(0xFFC00000), Color(0xFFC0C000)) else listOf(Color(0xFFF00000), Color(0xFFF0F000))
 
 @Composable
-fun GameBar(value: Int, max: Int, colors: List<Color>, modifier: Modifier = Modifier, horizontal: Boolean = false) {
+fun GameBar(value: Int, max: Int, colors: List<Color>, modifier: Modifier = Modifier, horizontal: Boolean = false, tr2: List<Color>? = null) {
     val target = (value.toFloat() / max.coerceAtLeast(1)).coerceIn(0f, 1f)
     val fraction by androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(140), label = "bar")
+    if (tr2 != null) {
+        Canvas(modifier.height(14.dp)) { drawTr2Bar(fraction, tr2) }
+        return
+    }
     val frameLight = ThemeState.palette.accentLight
     val frameDeep = ThemeState.palette.accentDeep
     Canvas(modifier.height(14.dp)) {
@@ -263,6 +267,41 @@ fun GameBar(value: Int, max: Int, colors: List<Color>, modifier: Modifier = Modi
             drawRect(Color.White.copy(alpha = 0.18f), topLeft = Offset(b, b), size = Size((size.width - 2 * b) * fraction, (size.height - 2 * b) * 0.35f))
         }
     }
+}
+
+// TR2's and TR3's bars as the remaster draws them (measured from the game at 1080p): a 2 px frame shading from dark teal
+// (top-left, bottom-right) to light grey (top-right, bottom-left), a black border, and a fill whose colour runs
+// across the full bar width with a bright band a third of the way down.
+private val TR2_TEAL = Color(0xFF5D8383)
+private val TR2_GREY = Color(0xFFA0A1A1)
+val TR2_HEALTH = listOf(Color(0xFFDA2F20), Color(0xFF7A7D25), Color(0xFF71F44A))
+val TR2_AIR = listOf(Color(0xFF419298), Color(0xFF419277), Color(0xFF409154), Color(0xFF419236))
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTr2Bar(fraction: Float, hue: List<Color>) {
+    val f = size.height / 31f
+    val frame = 2f * f
+    val black = 3f * f
+    val w = size.width
+    val h = size.height
+    drawRect(Color.Black)
+    drawRect(Brush.horizontalGradient(listOf(TR2_TEAL, TR2_GREY)), size = Size(w, frame))
+    drawRect(Brush.horizontalGradient(listOf(TR2_GREY, TR2_TEAL)), topLeft = Offset(0f, h - frame), size = Size(w, frame))
+    drawRect(Brush.verticalGradient(listOf(TR2_TEAL, TR2_GREY)), size = Size(frame, h))
+    drawRect(Brush.verticalGradient(listOf(TR2_GREY, TR2_TEAL)), topLeft = Offset(w - frame, 0f), size = Size(frame, h))
+    val x0 = frame + black
+    val y0 = frame + black
+    val fw = (w - 2 * x0) * fraction
+    val fh = h - y0 - frame - 2f * f
+    if (fw <= 0f) return
+    drawRect(Brush.horizontalGradient(hue, startX = x0, endX = w - x0), topLeft = Offset(x0, y0), size = Size(fw, fh))
+    drawRect(
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.28f), 0.22f to Color.Transparent, 0.36f to Color.Transparent,
+            0.5f to Color.Black.copy(alpha = 0.24f), 1f to Color.Black.copy(alpha = 0.51f),
+            startY = y0, endY = y0 + fh,
+        ),
+        topLeft = Offset(x0, y0), size = Size(fw, fh),
+    )
 }
 
 @Composable
@@ -287,9 +326,9 @@ fun HudStrip(modifier: Modifier = Modifier) {
             if (gun != null && weapon != 1 && ammo >= 0) HudNumber(ammo, 24.dp, Modifier.padding(start = 2.dp))
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            GameBar(s.health, 1000, healthColors, Modifier.fillMaxWidth())
-            if (s.air < s.airMax) GameBar(s.air, s.airMax, airColors, Modifier.fillMaxWidth())
-            if (s.sprint in 0 until 120) GameBar(s.sprint, 120, sprintColors, Modifier.fillMaxWidth(), horizontal = true)
+            GameBar(s.health, 1000, healthColors, Modifier.fillMaxWidth(), tr2 = if (game >= 2) TR2_HEALTH else null)
+            if (s.air < s.airMax) GameBar(s.air, s.airMax, airColors, Modifier.fillMaxWidth(), tr2 = if (game >= 2) TR2_AIR else null)
+            if (s.sprint in 0 until 120) GameBar(s.sprint, 120, sprintColors, Modifier.fillMaxWidth(), horizontal = true, tr2 = if (game >= 2) sprintColors else null)
         }
         InventoryState.items.filter { it.isMedi }.sortedBy { it.base.length }.forEach { medi ->
             val big = medi.base == "BIGMEDI"
