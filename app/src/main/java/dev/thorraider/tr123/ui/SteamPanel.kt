@@ -106,13 +106,13 @@ private fun SteamContent(activity: Activity, settings: Settings, installDir: Str
         SteamSession.Phase.SIGNED_OUT -> {
             var showPassword by remember { mutableStateOf(false) }
             if (SteamSession.hasToken) {
-                GameParagraph("Saved sign-in: ${SteamSession.accountName}", height = 11.dp, fallback = Classic.small)
+                InfoText("Saved sign-in: ${SteamSession.accountName}")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GameButton("Connect", textHeight = 15.dp) { SteamSession.resume() }
                     GameButton("Sign out", textHeight = 15.dp) { SteamSession.signOut() }
                 }
             } else {
-                GameParagraph("Sign in to download the game and use your Steam Cloud saves. Thor Raider only talks to Steam; your password is never stored.", height = 11.dp, fallback = Classic.small)
+                InfoText("Sign in to download the game and use your Steam Cloud saves. Thor Raider only talks to Steam; your password is never stored.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GameButton("Sign in with QR code", textHeight = 15.dp) { SteamSession.loginQr() }
                     GameButton("Use password", textHeight = 15.dp) { showPassword = !showPassword }
@@ -135,7 +135,7 @@ private fun SteamContent(activity: Activity, settings: Settings, installDir: Str
             }
         }
     }
-    if (SteamSession.message.isNotEmpty()) GameParagraph(SteamSession.message, height = 11.dp, fallback = Classic.small)
+    if (SteamSession.message.isNotEmpty()) InfoText(SteamSession.message)
     var presence by remember { mutableStateOf(settings.steamPresence) }
     SwitchRow("Show as playing on Steam (counts playtime)", presence) {
         presence = it
@@ -145,11 +145,11 @@ private fun SteamContent(activity: Activity, settings: Settings, installDir: Str
 
     SectionTitle("Download the game")
     val free = remember(installDir, GameDownload.running) { GameDownload.freeSpace(installDir) }
-    GameParagraph("Downloads Tomb Raider I-III Remastered (build 25209630, about 6.2 GB) from your Steam library into the game folder set under Game files. Interrupted downloads resume and existing files are verified.", height = 11.dp, fallback = Classic.small)
+    InfoText("Downloads Tomb Raider I-III Remastered (build 25209630, about 6.2 GB) from your Steam library into the game folder set under Game files. Interrupted downloads resume and existing files are verified.")
     GameParagraph("Free space there: %.1f GB".format(free / 1e9), height = 11.dp, fallback = Classic.small.copy(color = if (free < GameDownload.SIZE_BYTES) Classic.torch else Classic.muted))
     if (GameDownload.running || GameDownload.status.isNotEmpty()) {
         if (GameDownload.running) LinearProgressIndicator(progress = { GameDownload.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
-        GameParagraph(GameDownload.status, height = 11.dp, fallback = Classic.small)
+        InfoText(GameDownload.status)
     }
     GameButton(
         if (settings.installLooksValid()) "Verify / repair game files" else "Download from Steam",
@@ -190,8 +190,8 @@ private fun SaveSection(activity: Activity, settings: Settings) {
     }
 
     SectionTitle("Save file")
-    GameParagraph("This device: $summary", height = 11.dp, fallback = Classic.small)
-    if (inGame) GameParagraph("Close the game to import saves; the running game would overwrite them.", height = 11.dp, fallback = Classic.small)
+    InfoText("This device: $summary")
+    if (inGame) InfoText("Close the game to import saves; the running game would overwrite them.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GameButton("Import file", textHeight = 15.dp, enabled = !inGame) { importer.launch(arrayOf("*/*")) }
         GameButton("Export file", textHeight = 15.dp, enabled = file.isFile) { exporter.launch("savegame.dat") }
@@ -231,7 +231,7 @@ private fun SaveSection(activity: Activity, settings: Settings) {
         ) {
             GameParagraph("Steam Cloud: ${SaveFiles.usedSlots(c.data)} saves" + (c.modified?.let { ", changed ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(it)}" } ?: ""), height = 11.dp, fallback = Classic.small.copy(color = Classic.parchment))
             GameParagraph("This device: $summary", height = 11.dp, fallback = Classic.small.copy(color = Classic.parchment))
-            GameParagraph("Replace the saves on this device with the cloud ones? The current file is backed up.", height = 11.dp, fallback = Classic.small)
+            InfoText("Replace the saves on this device with the cloud ones? The current file is backed up.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GameButton("Use cloud saves", textHeight = 15.dp) {
                     message = SaveFiles.write(settings, c.data)
@@ -249,7 +249,7 @@ private fun SaveSection(activity: Activity, settings: Settings) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GameParagraph("This device: $summary", height = 11.dp, fallback = Classic.small.copy(color = Classic.parchment))
-            GameParagraph("Replace your Steam Cloud saves with the ones on this device? The current cloud file is backed up on this device first.", height = 11.dp, fallback = Classic.small)
+            InfoText("Replace your Steam Cloud saves with the ones on this device? The current cloud file is backed up on this device first.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GameButton("Upload", textHeight = 15.dp, enabled = !busy) {
                     busy = true
@@ -274,8 +274,8 @@ private fun SaveSection(activity: Activity, settings: Settings) {
         autoUpload = it
         settings.cloudAutoUpload = it
     }
-    GameParagraph("Uploads a few seconds after the game saves. If the cloud saves changed on another device, nothing is overwritten and you choose here.", height = 11.dp, fallback = Classic.small)
+    InfoText("Uploads a few seconds after the game saves. If the cloud saves changed on another device, nothing is overwritten and you choose here.")
     if (CloudSaves.conflict) GameParagraph("Steam Cloud has newer saves from another device. Use \"From Steam Cloud\" to take them, or \"To Steam Cloud\" to replace them with these.", height = 11.dp, fallback = Classic.small.copy(color = Classic.torch))
-    if (CloudSaves.autoStatus.isNotEmpty()) GameParagraph(CloudSaves.autoStatus, height = 11.dp, fallback = Classic.small)
-    if (message.isNotEmpty()) GameParagraph(message, height = 11.dp, fallback = Classic.small)
+    if (CloudSaves.autoStatus.isNotEmpty()) InfoText(CloudSaves.autoStatus)
+    if (message.isNotEmpty()) InfoText(message)
 }

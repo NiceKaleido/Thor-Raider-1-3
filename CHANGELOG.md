@@ -4,6 +4,9 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+### Changed
+- Options are split into sub-tabs (Display, Controls, Startup, Steam, System); Resume, Exit and the restart notice stay on top. Explanations under settings are smaller and faded.
+
 ## [0.3.0] - 2026-12-06
 
 ### Fixed

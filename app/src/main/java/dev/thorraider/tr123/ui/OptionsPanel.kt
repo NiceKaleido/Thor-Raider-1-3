@@ -9,6 +9,11 @@ import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +99,18 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+private val OPTION_TABS = listOf("Display", "Controls", "Startup", "Steam", "System")
+
+object OptionsState {
+    var sub by mutableStateOf("Display")
+}
+
+/** Explanations under a setting: smaller and faded, so the settings themselves stand out. */
+@Composable
+fun InfoText(text: String, modifier: Modifier = Modifier) {
+    GameParagraph(text, height = 10.dp, fallback = Classic.small, modifier = modifier.alpha(0.55f))
+}
+
 @Composable
 fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
     val settings = remember { Settings(activity) }
@@ -132,108 +149,138 @@ fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
                 }
             }
         }
-        // Order: what you change while playing first, setup and technical settings last.
-        SectionTitle("Lower screen")
-        SwitchRow("Use the lower screen", AppState.lowerScreen) { AppState.setLowerScreen(activity, it) }
-        SwitchRow("Hide the game's bars on the upper screen", hideHud) {
-            hideHud = it
-            settings.hideGameHud = it
-            AppState.hideGameHud = it
-        }
-        GameParagraph("Tabs", height = 11.dp, fallback = Classic.small)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (t in listOf("Inventory", "Map", "Saves", "Stats")) {
-                SwitchRow(t, t !in AppState.hiddenTabs) { on ->
-                    AppState.hiddenTabs = if (on) AppState.hiddenTabs - t else AppState.hiddenTabs + t
-                    settings.hiddenTabs = AppState.hiddenTabs
+        // Options are split into sub-tabs; Resume, Exit and the restart notice above stay visible.
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            for (t in OPTION_TABS) {
+                Column(
+                    Modifier.clickable { if (OptionsState.sub != t) Feedback.tick(); OptionsState.sub = t }
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                        .alpha(if (t == OptionsState.sub) 1f else 0.45f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    GameText(t, height = 13.dp, fallback = Classic.heading.copy(fontSize = 13.sp))
+                    Box(Modifier.padding(top = 3.dp).width(22.dp).height(2.dp).background(if (t == OptionsState.sub) Classic.torch else androidx.compose.ui.graphics.Color.Transparent))
                 }
             }
-            SwitchRow("Trophies", AppState.achievementsTab) {
-                settings.achievementsTab = it
-                AppState.achievementsTab = it
-                dev.thorraider.tr123.steam.SteamAchievements.tabEnabled = it
+        }
+        when (OptionsState.sub) {
+            "Display" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Lower screen")
+            SwitchRow("Use the lower screen", AppState.lowerScreen) { AppState.setLowerScreen(activity, it) }
+            SwitchRow("Hide the game's bars on the upper screen", hideHud) {
+                hideHud = it
+                settings.hideGameHud = it
+                AppState.hideGameHud = it
             }
-        }
-
-        SectionTitle("Look")
-        GameParagraph("Theme", height = 11.dp, fallback = Classic.small)
-        ChoiceRow(listOf(0 to "Automatic", 1 to "I", 2 to "II", 3 to "III"), theme) {
-            theme = it
-            settings.theme = it
-            ThemeState.choice = it
-        }
-        GameParagraph("Frame rate", height = 11.dp, fallback = Classic.small)
-        ChoiceRow(FrameRate.entries.map { it to it.label }, fps) {
-            fps = it
-            settings.frameRate = it
-            if (inGame) AppState.applyFrameRate(it.fps)
-        }
-
-        SectionTitle("Controls")
-        GameParagraph("Controller layout", height = 11.dp, fallback = Classic.small)
-        ChoiceRow(InputLayout.entries.map { it to it.label }, layout) {
-            layout = it
-            settings.inputLayout = it
-            AppState.inputLayout = it
-        }
-        SwitchRow("Vibration", fbVibration) {
-            fbVibration = it
-            settings.feedbackVibration = it
-            Feedback.vibration = it
-            if (it) Feedback.tick()
-        }
-
-        SectionTitle("Startup")
-        SwitchRow("Skip the launcher", skipLauncher) { skipLauncher = it; settings.skipLauncher = it }
-        SwitchRow("Skip logos and legal screens", skipIntro) { skipIntro = it; settings.skipIntro = it }
-        GameParagraph("Boot into", height = 11.dp, fallback = Classic.small)
-        ChoiceRow(listOf(0 to "Game select", 1 to "I", 2 to "II", 3 to "III"), startGame) {
-            startGame = it
-            settings.startGame = it
-            ThemeState.preferredGame = if (it in 1..3) it else 1
-        }
-        if (inGame) GameParagraph("Skip logos, boot into and game folder need a restart.", height = 11.dp, fallback = Classic.small)
-
-        SteamSection(activity, settings, installDir) { installDir = it; settings.installDir = it; GameFonts.installDir = it }
-
-        SectionTitle("Achievements")
-        SwitchRow("Send unlocks to my Steam account", achievementSync) {
-            achievementSync = it
-            settings.achievementSync = it
-            dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = it
-            if (it) dev.thorraider.tr123.steam.SteamAchievements.refresh()
-        }
-        GameParagraph("Needs the Steam sign-in. Unlocks you earn here are added to your Steam profile; Thor Raider never removes achievements.", height = 11.dp, fallback = Classic.small)
-
-        UpdateSection(activity, settings)
-
-        SectionTitle("Game files")
-        OutlinedTextField(
-            value = installDir,
-            onValueChange = { installDir = it; settings.installDir = it; AppState.prepared = false; GameFonts.installDir = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            textStyle = Classic.body,
-            label = { Text("Folder containing tomb123.exe", style = Classic.small) },
-            enabled = !inGame,
-        )
-        GameParagraph(if (settings.installLooksValid()) "Game files found" else "tomb123.exe and the folders 1, 2, 3 are required", height = 11.dp, fallback = Classic.small)
-        if (!hasAccess) {
-            ClassicButton("Allow folder access") {
-                activity.startActivity(Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}")))
+            GameParagraph("Tabs", height = 11.dp, fallback = Classic.small)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (t in listOf("Inventory", "Map", "Saves", "Stats")) {
+                    SwitchRow(t, t !in AppState.hiddenTabs) { on ->
+                        AppState.hiddenTabs = if (on) AppState.hiddenTabs - t else AppState.hiddenTabs + t
+                        settings.hiddenTabs = AppState.hiddenTabs
+                    }
+                }
+                SwitchRow("Trophies", AppState.achievementsTab) {
+                    settings.achievementsTab = it
+                    AppState.achievementsTab = it
+                    dev.thorraider.tr123.steam.SteamAchievements.tabEnabled = it
+                }
             }
-        }
 
-        SectionTitle("Translation")
-        if (AppState.busy) LinearProgressIndicator(progress = { AppState.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
-        if (AppState.status.isNotEmpty()) GameParagraph(AppState.status, height = 11.dp, fallback = Classic.small)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ClassicButton("Prepare", enabled = !AppState.busy && !inGame && settings.installLooksValid()) { AppState.prepare(activity) }
-            ClassicButton("Re-translate", enabled = !AppState.busy && !inGame && settings.installLooksValid()) {
-                AppState.clearCache(activity)
-                AppState.prepare(activity)
+            SectionTitle("Look")
+            GameParagraph("Theme", height = 11.dp, fallback = Classic.small)
+            ChoiceRow(listOf(0 to "Automatic", 1 to "I", 2 to "II", 3 to "III"), theme) {
+                theme = it
+                settings.theme = it
+                ThemeState.choice = it
             }
-            ClassicButton("Clear cache", enabled = !AppState.busy && !inGame) { AppState.clearCache(activity) }
+            GameParagraph("Frame rate", height = 11.dp, fallback = Classic.small)
+            ChoiceRow(FrameRate.entries.map { it to it.label }, fps) {
+                fps = it
+                settings.frameRate = it
+                if (inGame) AppState.applyFrameRate(it.fps)
+            }
+
+
+            }
+            "Controls" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Controls")
+            GameParagraph("Controller layout", height = 11.dp, fallback = Classic.small)
+            ChoiceRow(InputLayout.entries.map { it to it.label }, layout) {
+                layout = it
+                settings.inputLayout = it
+                AppState.inputLayout = it
+            }
+            SwitchRow("Vibration", fbVibration) {
+                fbVibration = it
+                settings.feedbackVibration = it
+                Feedback.vibration = it
+                if (it) Feedback.tick()
+            }
+
+
+            }
+            "Startup" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Startup")
+            SwitchRow("Skip the launcher", skipLauncher) { skipLauncher = it; settings.skipLauncher = it }
+            SwitchRow("Skip logos and legal screens", skipIntro) { skipIntro = it; settings.skipIntro = it }
+            GameParagraph("Boot into", height = 11.dp, fallback = Classic.small)
+            ChoiceRow(listOf(0 to "Game select", 1 to "I", 2 to "II", 3 to "III"), startGame) {
+                startGame = it
+                settings.startGame = it
+                ThemeState.preferredGame = if (it in 1..3) it else 1
+            }
+            if (inGame) InfoText("Skip logos, boot into and game folder need a restart.")
+
+
+            }
+            "Steam" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SteamSection(activity, settings, installDir) { installDir = it; settings.installDir = it; GameFonts.installDir = it }
+
+            SectionTitle("Achievements")
+            SwitchRow("Send unlocks to my Steam account", achievementSync) {
+                achievementSync = it
+                settings.achievementSync = it
+                dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = it
+                if (it) dev.thorraider.tr123.steam.SteamAchievements.refresh()
+            }
+            InfoText("Needs the Steam sign-in. Unlocks you earn here are added to your Steam profile; Thor Raider never removes achievements.")
+
+
+            }
+            else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            UpdateSection(activity, settings)
+
+            SectionTitle("Game files")
+            OutlinedTextField(
+                value = installDir,
+                onValueChange = { installDir = it; settings.installDir = it; AppState.prepared = false; GameFonts.installDir = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = Classic.body,
+                label = { Text("Folder containing tomb123.exe", style = Classic.small) },
+                enabled = !inGame,
+            )
+            InfoText(if (settings.installLooksValid()) "Game files found" else "tomb123.exe and the folders 1, 2, 3 are required")
+            if (!hasAccess) {
+                ClassicButton("Allow folder access") {
+                    activity.startActivity(Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}")))
+                }
+            }
+
+            SectionTitle("Translation")
+            if (AppState.busy) LinearProgressIndicator(progress = { AppState.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
+            if (AppState.status.isNotEmpty()) InfoText(AppState.status)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ClassicButton("Prepare", enabled = !AppState.busy && !inGame && settings.installLooksValid()) { AppState.prepare(activity) }
+                ClassicButton("Re-translate", enabled = !AppState.busy && !inGame && settings.installLooksValid()) {
+                    AppState.clearCache(activity)
+                    AppState.prepare(activity)
+                }
+                ClassicButton("Clear cache", enabled = !AppState.busy && !inGame) { AppState.clearCache(activity) }
+            }
+
+            }
         }
     }
 }
@@ -244,21 +291,21 @@ fun UpdateSection(activity: Activity, settings: Settings) {
     var autoCheck by remember { mutableStateOf(settings.updateCheck) }
     val installed = remember { U.installedVersion(activity) }
     SectionTitle("App updates")
-    GameParagraph("Installed: $installed", height = 11.dp, fallback = Classic.small)
+    InfoText("Installed: $installed")
     val r = U.release
     when (U.phase) {
         Phase.CHECKING -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Classic.torch)
-        Phase.UP_TO_DATE -> GameParagraph("You have the latest version" + (r?.let { " (${it.version})" } ?: "") + ".", height = 11.dp, fallback = Classic.small)
+        Phase.UP_TO_DATE -> InfoText("You have the latest version" + (r?.let { " (${it.version})" } ?: "") + ".")
         Phase.AVAILABLE, Phase.KEY_MISMATCH, Phase.FAILED -> if (r != null && U.newer(r.version, installed)) {
             GameParagraph("Version ${r.version} is available.", height = 13.dp, fallback = Classic.body)
             val notes = r.notes.lines().filter { it.isNotBlank() && !it.startsWith(">") }.take(8).joinToString("\n")
-            if (notes.isNotBlank()) GameParagraph(notes, height = 11.dp, fallback = Classic.small)
+            if (notes.isNotBlank()) InfoText(notes)
         }
         Phase.DOWNLOADING -> {
-            GameParagraph("Downloading ${r?.version ?: ""}…", height = 11.dp, fallback = Classic.small)
+            InfoText("Downloading ${r?.version ?: ""}…")
             LinearProgressIndicator(progress = { U.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
         }
-        Phase.INSTALLING -> GameParagraph("Installing… Android may ask you to confirm.", height = 11.dp, fallback = Classic.small)
+        Phase.INSTALLING -> InfoText("Installing… Android may ask you to confirm.")
         Phase.IDLE -> {}
     }
     if (U.message.isNotEmpty()) GameParagraph(U.message, height = 11.dp, fallback = Classic.small.copy(color = Classic.parchment))
@@ -269,6 +316,6 @@ fun UpdateSection(activity: Activity, settings: Settings) {
             ClassicButton("Download and install", enabled = !busy && !AppState.inGame) { U.downloadAndInstall(activity) }
         }
     }
-    if (AppState.inGame && r != null && U.newer(r.version, installed)) GameParagraph("Exit the game to install the update.", height = 11.dp, fallback = Classic.small)
+    if (AppState.inGame && r != null && U.newer(r.version, installed)) InfoText("Exit the game to install the update.")
     SwitchRow("Check for updates when the app starts", autoCheck) { autoCheck = it; settings.updateCheck = it }
 }
