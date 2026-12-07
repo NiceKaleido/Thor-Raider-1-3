@@ -15,10 +15,23 @@
 namespace thor {
 
 class AndroidPlatform : public xrt::Platform {
+    std::mutex captureMu_;
+    std::atomic<int> captureCountdown_{0};
+    std::vector<uint32_t> capture_;
+    int captureW_ = 0, captureH_ = 0;
+    bool captureReady_ = false;
+    void captureFrame();
+    void drawVignette(float strength);
+    unsigned vignetteProgram_ = 0, vignetteVao_ = 0;
+    int vignetteStrengthLoc_ = -1, vignetteAspectLoc_ = -1;
+
 public:
     void setWindow(ANativeWindow* w);
     void pushEvent(const xrt::InputEvent& e);
     void setPad(const xrt::PadState& p);
+    // Upper-screen screenshot: request, then poll takeCapture() for the image (ARGB, top row first).
+    void requestCapture();
+    bool takeCapture(std::vector<uint32_t>& argb, int& w, int& h);
     void setDriverMode(int mode) { driverMode_ = mode; }
     void setFpsLimit(int fps) { fps_ = fps; }
 

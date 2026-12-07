@@ -64,7 +64,8 @@ constexpr uint32_t kLaraItem = 0x1b0;
 constexpr uint32_t kHitPoints = 0x26;
 constexpr int kRingCapacity = 23;
 
-const Profile kProfiles[4] = {
+// Steam build 25209630 (PE stamps 6aa1567e / 6aa15696 / 6aa1568d).
+const Profile kSteamProfiles[4] = {
     {},
     {"tomb1.dll", 0x33e8e0, {-1, 0x140, 0x148, 0x150, 0x158, -1, -1, -1, -1}, false,
      0x11bd10, 0x105abc, 0x11bdc8, 0x11c590, 0x120d44, 0x11bfe0, 0xc7ea0, 0x2a620, 0x88480, 0x6ff60, {0x70ba0, 0x71300}, 0x1b5c0, 0x120d10, 0x12664c, 0x420d70, 0x4f4bd0, 0x3c3c0, 0x1aac0, 0x120d94, 0x120d90, 0x8cf0, 0x4f45c0, 0x2c58b8, 0x420d68, 0x420c30, 0x106b28, 0x1b7b0, 0x47},
@@ -74,18 +75,163 @@ const Profile kProfiles[4] = {
      0x1b3930, 0x1933f8, 0x1b39e8, 0x1b3c30, 0x1b888c, 0x1b3c00, 0x14b650, 0x77970, 0xf2ad0, 0xee1b0, {0xeedf0, 0xef750, 0xeff10, 0xefc50}, 0x49fe0, 0x1b8858, 0x1be90c, 0x496c58, 0x594e28, 0xa3ec0, 0x3e540, 0x1b88e4, 0x1b88e0, 0x21390, 0x594580, 0x35d9b0, 0x496d00, 0x495e30, 0x194d98, 0x4ac70, 0x91},
 };
 
+// Challenge Mode Patch 3 build (PE stamps 6a4b7c28 / 6a4b7c3f / 6a4b7c37). The Gold Edition mod ships these
+// binaries (with its own changes); the addresses were found from the Steam build by matching the code around
+// every use (same structure layouts, data shifted by about -0x1000).
+const Profile kGoldProfiles[4] = {
+    {},
+    {"tomb1.dll", 0x33cb40, {-1, 0x140, 0x148, 0x150, 0x158, -1, -1, -1, -1}, false,
+     0x11ad10, 0x104abc, 0x11adc8, 0x11b590, 0x11fd44, 0x11afe0, 0xc6ea0, 0x2a390, 0x879d0, 0x6f550, {0x70190, 0x708f0}, 0x1b350, 0x11fd10, 0x1258dc, 0x41efd0, 0x4f2e30, 0x3c0f0, 0x1a850, 0x11fd94, 0x11fd90, 0x8af0, 0x4f2820, 0x2c3b18, 0x41efc8, 0x41ee90, 0x105b28, 0x1b540, 0x47},
+    {"tomb2.dll", 0x37ac80, {-1, 0x140, 0x148, 0x150, 0x158, 0x178, 0x168, 0x160, -1}, false,
+     0x1595f0, 0x13eedc, 0x1596a8, 0x1598f0, 0x15e270, 0x1598c0, 0xfa2a0, 0x54770, 0xa6f70, 0xa1360, {0xa1fa0, 0xa2700}, 0x36ad0, 0x15e240, 0x1643cc, 0x433130, 0x530fac, 0x68130, 0x26bf0, 0x15e2c4, 0x15e2c0, 0xcd30, 0x5309a0, 0x301cd0, 0x45d160, 0x432fb0, 0x13ef14, 0x36df0, 0x78},
+    {"tomb3.dll", 0x3d4b80, {-1, 0x140, 0x148, 0x150, 0x158, 0x178, 0x168, 0x170, 0x160}, true,
+     0x1b2930, 0x1923f8, 0x1b29e8, 0x1b2c30, 0x1b788c, 0x1b2c00, 0x14a650, 0x774a0, 0xf1df0, 0xed4d0, {0xee110, 0xeea70, 0xef230, 0xeef70}, 0x49ea0, 0x1b7858, 0x1bdb8c, 0x494eb8, 0x593088, 0xa37f0, 0x3e400, 0x1b78e4, 0x1b78e0, 0x21360, 0x5927e0, 0x35bc10, 0x494f60, 0x494090, 0x193d98, 0x4ab30, 0x91},
+};
+
 template <typename T> T peek(uint64_t a) {
     T v;
     std::memcpy(&v, reinterpret_cast<const void*>(a), sizeof v);
     return v;
 }
 
-enum class CommandKind { Use, Sound, Holster, QuickSave, Choose };
+enum class CommandKind { Use, Sound, Holster, QuickSave, Choose, PhotoOn, PhotoOff, PhotoSet };
+
+// Photo mode (photomode.c in each game DLL). on = PhotoModeOn, off = the routine that leaves photo mode;
+// host+0x374 is the "photo mode active" flag.
+// frame = the per-frame function the main loop runs instead of the normal frame while photo mode is on;
+// it is hooked (slot 8) so lower-screen commands also run during photo mode.
+// texts = the photo menu's text objects (31 pointers; bit 0 of a text's first dword = drawn). The game's own
+// "Hide" clears them; with "Hide the game's bars" on, the hook below keeps them undrawn on the upper screen.
+// options = the current option records (7 dwords each: text id, type, flag, value, step, min, max).
+// input = the game's input routine (its result is the input word); page/item = the photo menu's current page
+// and item. Choice options (pose, face, outfit, weapon) are changed through the game's own menu handler by
+// selecting the item and injecting Left/Right for one frame at a time; writing them directly and calling the
+// apply routine leaves the game in a state that crashes while drawing Lara. Sliders are written directly.
+// draw1/draw2 = the two routines the text renderer calls per text; hooked so the photo menu's texts can be
+// skipped on the upper screen without touching the texts themselves (bit 0 of a text's flags means "slot in
+// use", so clearing it would hand the slot to the next text and corrupt the menu).
+struct PhotoProfile {
+    uint32_t on, off, frame, texts, options, input, page, item, draw1, draw2;
+};
+// Found by the same code patterns in all three DLLs (build 25209630).
+constexpr PhotoProfile kSteamPhoto[4] = {
+    {},
+    {0x7a9a0, 0x7ada0, 0x7b120, 0x127d60, 0x11edc0, 0x53bc0, 0x128314, 0x127d54, 0x8caa0, 0x8c240},
+    {0xb4e40, 0xb5240, 0xb55c0, 0x1662e0, 0x15d2b0, 0x85400, 0x1663dc, 0x1662d8, 0xbf2f0, 0xbea90},
+    {0x108e40, 0x109240, 0x1095c0, 0x1bfd90, 0x1b68c0, 0xcf200, 0x1bfe88, 0x1bfb8c, 0x10f9c0, 0x10f160},
+};
+
+constexpr PhotoProfile kGoldPhoto[4] = {
+    {},
+    {0x79ee0, 0x7a2e0, 0x7a660, 0x126fe0, 0x11ddc0, 0x53310, 0x127598, 0x126fd8, 0x8c000, 0x8b7a0},
+    {0xb5000, 0xb5400, 0xb5780, 0x165580, 0x15c2b0, 0x85710, 0x16567c, 0x165578, 0xbf400, 0xbeba0},
+    {0x108180, 0x108580, 0x108900, 0x1bf010, 0x1b58c0, 0xce560, 0x1bf108, 0x1bee0c, 0x10ec30, 0x10e3d0},
+};
+
+// Level item array pointer and the live level statistics (the block the level-end card prints).
+constexpr uint32_t kSteamItems[4] = {0, 0x420d78, 0x532700, 0x4c0d28};
+constexpr uint32_t kGoldItems[4] = {0, 0x41efd8, 0x530980, 0x4bef88};
+constexpr uint32_t kSteamLiveStats[4] = {0, 0x4f4bcc, 0x532d28, 0x594e24};
+constexpr uint32_t kGoldLiveStats[4] = {0, 0x4f2e2c, 0x530fa8, 0x593084};
+
+// Game DLL builds the lower screen knows, told apart by the PE header time stamp. Any other build runs, but
+// without the lower-screen features that read or hook the game (its module name is left empty, so every
+// lookup finds no module).
+struct Build {
+    const char* name;
+    uint32_t stamp[4];
+    const Profile* profiles;
+    const PhotoProfile* photo;
+    const uint32_t* items;
+    const uint32_t* liveStats;
+};
+const Build kBuilds[] = {
+    {"Steam 25209630", {0, 0x6aa1567e, 0x6aa15696, 0x6aa1568d}, kSteamProfiles, kSteamPhoto, kSteamItems, kSteamLiveStats},
+    {"Patch 3 / Gold Edition", {0, 0x6a4b7c28, 0x6a4b7c3f, 0x6a4b7c37}, kGoldProfiles, kGoldPhoto, kGoldItems, kGoldLiveStats},
+};
+const char* const kModuleNames[4] = {"", "tomb1.dll", "tomb2.dll", "tomb3.dll"};
+Profile makeNoProfile() {
+    Profile p{};
+    p.module = ""; // no module of that name: every lookup finds nothing
+    return p;
+}
+const Profile kNoProfile = makeNoProfile();
+const PhotoProfile kNoPhoto{};
+constexpr uint32_t kNoAddress = 0;
+
+uint32_t peStamp(const std::vector<uint8_t>& f) {
+    if (f.size() < 0x40) return 0;
+    uint32_t lfanew;
+    std::memcpy(&lfanew, f.data() + 0x3c, 4);
+    if (uint64_t(lfanew) + 12 > f.size()) return 0;
+    uint32_t stamp;
+    std::memcpy(&stamp, f.data() + lfanew + 8, 4);
+    return stamp;
+}
+
+// Build of the loaded game DLL, or null if it is not loaded or unknown.
+const Build* loadedBuild(int game) {
+    if (game < 1 || game > 3) return nullptr;
+    xrt::Module* m = xrt::Runtime::get().moduleByName(kModuleNames[game]);
+    if (!m || !m->pe) return nullptr;
+    static std::atomic<uint64_t> cachedBase[4];
+    static std::atomic<const Build*> cached[4];
+    if (cachedBase[game] == m->base) return cached[game];
+    uint32_t stamp = peStamp(m->pe->file());
+    const Build* found = nullptr;
+    for (const Build& b : kBuilds)
+        if (b.stamp[game] == stamp) found = &b;
+    cached[game] = found;
+    cachedBase[game] = m->base;
+    return found;
+}
+
+struct ProfileTable {
+    const Profile& operator[](int g) const {
+        const Build* b = loadedBuild(g);
+        return b ? b->profiles[g] : kNoProfile;
+    }
+} const kProfiles;
+struct PhotoTable {
+    const PhotoProfile& operator[](int g) const {
+        const Build* b = loadedBuild(g);
+        return b ? b->photo[g] : kNoPhoto;
+    }
+} const kPhoto;
+uint32_t itemsRva(int g) {
+    const Build* b = loadedBuild(g);
+    return b ? b->items[g] : kNoAddress;
+}
+uint32_t liveStatsRva(int g) {
+    const Build* b = loadedBuild(g);
+    return b ? b->liveStats[g] : kNoAddress;
+}
+
+// Menu page of an option by its text id: camera and effects (0x43-0x4A) on page 0, Lara (0x4B on) on page 1.
+// Within a page the items follow the record order.
+int photoPage(int textId) { return textId <= 0x4a ? 0 : 1; }
+constexpr uint32_t kInLeft = 1u << 15, kInRight = 1u << 16;
+struct PhotoTarget {
+    int record = -1, value = 0, frames = 0;
+};
+PhotoTarget gPhotoTarget;
+std::atomic<uint32_t> gInjectInput{0};
+constexpr int kPhotoTexts = 31;
+constexpr int kPhotoOptions = 12;
+std::atomic<bool> gPhotoCapture{false}; // hide the photo menu for a clean screenshot
+
+bool isPhotoText(int game, uint64_t base, uint64_t text) {
+    for (int i = 0; i < kPhotoTexts; ++i)
+        if (*reinterpret_cast<uint64_t*>(base + kPhoto[game].texts + uint64_t(i) * 8) == text) return true;
+    return false;
+}
+constexpr uint32_t kHostPhotoActive = 0x374;
 
 struct Command {
     int game;
     CommandKind kind;
     int value;
+    int arg = 0;
     std::chrono::steady_clock::time_point at = std::chrono::steady_clock::now();
 };
 
@@ -98,7 +244,7 @@ constexpr int16_t kGunUndraw = 3;
 std::mutex gMu;
 std::deque<Command> gQueue;
 std::atomic<bool> gHidden{false};
-xrt::HostFn gOriginal[4][8] = {};
+xrt::HostFn gOriginal[4][12] = {};
 std::atomic<int> gPendingTitleLoad{-1};
 std::atomic<int> gPendingLoad{-1};
 int gChosenObject = -1;
@@ -141,6 +287,22 @@ void drainCommands(int game) {
         case CommandKind::QuickSave:
             rt.callGuest(m->base + p.buildSave, {0});
             rt.callGuest(m->base + p.saveGame, {uint64_t(c.value)});
+            break;
+        case CommandKind::PhotoOn:
+            if (kPhoto[game].on) rt.callGuest(m->base + kPhoto[game].on, {});
+            break;
+        case CommandKind::PhotoSet: {
+            if (!kPhoto[game].options || c.arg < 0 || c.arg >= kPhotoOptions) break;
+            auto* rec = reinterpret_cast<int32_t*>(m->base + kPhoto[game].options + uint64_t(c.arg) * 0x1c);
+            if (rec[0] == 0) break;
+            int v = c.value;
+            if (rec[6] > rec[5]) v = std::clamp(v, rec[5], rec[6]);
+            if (rec[1] == 3) rec[3] = v; // camera sliders (roll, FOV) take effect directly
+            else gPhotoTarget = {c.arg, v, 0}; // the rest only through the game's menu handler
+            break;
+        }
+        case CommandKind::PhotoOff:
+            if (kPhoto[game].off) rt.callGuest(m->base + kPhoto[game].off, {});
             break;
         case CommandKind::Holster: {
             auto* status = reinterpret_cast<int16_t*>(m->base + p.lara + kGunStatus);
@@ -217,6 +379,50 @@ template <int G> void ringHook(xrt::CpuState* s) {
     popReturn(s);
 }
 
+// Steps a choice option towards its target through the game's menu: select its page and item, then one
+// Left/Right per frame (the input hook below adds it to the game's input word).
+template <int G> void stepPhotoTarget(uint64_t base) {
+    PhotoTarget& t = gPhotoTarget;
+    if (t.record < 0) return;
+    const auto* rec = reinterpret_cast<const int32_t*>(base + kPhoto[G].options + uint64_t(t.record) * 0x1c);
+    if (rec[3] == t.value || ++t.frames > 240) {
+        t.record = -1;
+        return;
+    }
+    // Page from the option's group; item = its position among the valid options of that page, in record order.
+    int page = photoPage(rec[0]), item = 0;
+    for (int i = 0; i < t.record; ++i) {
+        const auto* o = reinterpret_cast<const int32_t*>(base + kPhoto[G].options + uint64_t(i) * 0x1c);
+        if (o[0] >= 0x43 && o[0] <= 0x4f && photoPage(o[0]) == page) ++item;
+    }
+    *reinterpret_cast<int32_t*>(base + kPhoto[G].page) = page;
+    *reinterpret_cast<int32_t*>(base + kPhoto[G].item) = item;
+    gInjectInput = t.value > rec[3] ? kInRight : kInLeft;
+}
+
+template <int G> void inputHook(xrt::CpuState* s) {
+    gOriginal[G][9](s);
+    if (uint32_t bits = gInjectInput.exchange(0)) s->gpr[xlate::RAX] |= bits;
+}
+
+template <int G> void photoFrameHook(xrt::CpuState* s) {
+    drainCommands(G);
+    if (xrt::Module* mm = xrt::Runtime::get().moduleByName(kProfiles[G].module)) stepPhotoTarget<G>(mm->base);
+    gOriginal[G][8](s);
+}
+
+// Text renderer: skip the photo menu's texts while the game's bars are hidden or a screenshot is taken.
+template <int G, int I> void textDrawHook(xrt::CpuState* s) {
+    if (gHidden || gPhotoCapture) {
+        if (xrt::Module* m = xrt::Runtime::get().moduleByName(kProfiles[G].module);
+            m && isPhotoText(G, m->base, s->gpr[xlate::RCX])) {
+            popReturn(s);
+            return;
+        }
+    }
+    gOriginal[G][I](s);
+}
+
 template <int G> xrt::HostFn hookFor(int i) {
     switch (i) {
     case 0: return &hudHook<G, 0>;
@@ -226,6 +432,10 @@ template <int G> xrt::HostFn hookFor(int i) {
     case 4: return &hudHook<G, 4>;
     case 6: return &controlHook<G>;
     case 7: return &ringHook<G>;
+    case 8: return &photoFrameHook<G>;
+    case 9: return &inputHook<G>;
+    case 10: return &textDrawHook<G, 10>;
+    case 11: return &textDrawHook<G, 11>;
     default: return &ammoHook<G>;
     }
 }
@@ -247,6 +457,10 @@ void installHooks() {
         std::vector<std::pair<int, uint32_t>> rvas = {{0, p.frameHook}, {5, p.ammo}};
         if (p.controlPhase) rvas.push_back({6, p.controlPhase});
         if (p.ringControl) rvas.push_back({7, p.ringControl});
+        if (kPhoto[g].frame) rvas.push_back({8, kPhoto[g].frame});
+        if (kPhoto[g].input) rvas.push_back({9, kPhoto[g].input});
+        if (kPhoto[g].draw1) rvas.push_back({10, kPhoto[g].draw1});
+        if (kPhoto[g].draw2) rvas.push_back({11, kPhoto[g].draw2});
         for (size_t i = 0; i < p.hud.size(); ++i) rvas.push_back({int(i) + 1, p.hud[i]});
         bool ok = true;
         for (auto [slot, rva] : rvas) {
@@ -290,16 +504,26 @@ std::string modelFor(int game, const std::string& name) {
 
 }
 
+// Keyed "<module>@<PE stamp>" so each known build gets its own list (see xrt loader).
 std::map<std::string, std::set<uint32_t>> hudHookRvas() {
     std::map<std::string, std::set<uint32_t>> out;
-    for (int g = 1; g <= 3; ++g) {
-        auto& s = out[kProfiles[g].module];
-        s.insert(kProfiles[g].frameHook);
-        s.insert(kProfiles[g].ammo);
-        if (kProfiles[g].controlPhase) s.insert(kProfiles[g].controlPhase);
-        if (kProfiles[g].ringControl) s.insert(kProfiles[g].ringControl);
-        s.insert(kProfiles[g].hud.begin(), kProfiles[g].hud.end());
-    }
+    for (const Build& b : kBuilds)
+        for (int g = 1; g <= 3; ++g) {
+            const Profile& p = b.profiles[g];
+            const PhotoProfile& ph = b.photo[g];
+            char key[64];
+            snprintf(key, sizeof key, "%s@%08x", p.module, b.stamp[g]);
+            auto& s = out[key];
+            s.insert(p.frameHook);
+            s.insert(p.ammo);
+            if (p.controlPhase) s.insert(p.controlPhase);
+            if (p.ringControl) s.insert(p.ringControl);
+            if (ph.frame) s.insert(ph.frame);
+            if (ph.input) s.insert(ph.input);
+            if (ph.draw1) s.insert(ph.draw1);
+            if (ph.draw2) s.insert(ph.draw2);
+            s.insert(p.hud.begin(), p.hud.end());
+        }
     return out;
 }
 
@@ -357,6 +581,68 @@ void queueSound(int sfx) {
     installHooks();
     std::lock_guard g(gMu);
     if (gQueue.size() < 8) gQueue.push_back({game, CommandKind::Sound, sfx});
+}
+
+void queuePhotoMode(bool on) {
+    int game = xrt::currentGame();
+    if (game < 1 || game > 3) return;
+    installHooks();
+    std::lock_guard g(gMu);
+    gQueue.push_back({game, on ? CommandKind::PhotoOn : CommandKind::PhotoOff, 0});
+}
+
+void queuePhotoSet(int option, int value) {
+    int game = xrt::currentGame();
+    if (game < 1 || game > 3) return;
+    installHooks();
+    std::lock_guard g(gMu);
+    Command c{game, CommandKind::PhotoSet, value};
+    c.arg = option;
+    gQueue.push_back(c);
+}
+
+std::vector<PhotoOption> readPhotoOptions() {
+    std::vector<PhotoOption> out;
+    int game = xrt::currentGame();
+    if (game < 1 || game > 3 || !kPhoto[game].options || !photoModeActive()) return out;
+    xrt::Module* m = xrt::Runtime::get().moduleByName(kProfiles[game].module);
+    if (!m) return out;
+    for (int i = 0; i < kPhotoOptions; ++i) {
+        const auto* rec = reinterpret_cast<const int32_t*>(m->base + kPhoto[game].options + uint64_t(i) * 0x1c);
+        if (rec[0] < 0x43 || rec[0] > 0x4f || rec[1] < 2 || rec[1] > 5) continue; // empty or not an option
+        out.push_back({i, rec[0], rec[1], rec[3], rec[4], rec[5], rec[6]});
+    }
+    return out;
+}
+
+void setPhotoCapture(bool on) { gPhotoCapture = on; }
+
+// Outfits 15 and up are unlockables: the apply routine only takes outfit n >= 15 when bit (n - 15) of
+// host+0xA9C is set, otherwise Lara keeps her outfit.
+constexpr uint32_t kHostOutfitUnlocks = 0xa9c;
+
+uint32_t photoOutfitUnlocks() {
+    int game = xrt::currentGame();
+    if (game < 1 || game > 3) return 0;
+    xrt::Module* m = xrt::Runtime::get().moduleByName(kProfiles[game].module);
+    uint64_t host = m ? peek<uint64_t>(m->base + kProfiles[game].hostPtr) : 0;
+    return host ? peek<uint32_t>(host + kHostOutfitUnlocks) : 0;
+}
+
+// The remaster's GL renderer has no vignette pass, so the app draws one from the game's value (0-100).
+int photoVignette() {
+    for (const auto& o : readPhotoOptions())
+        if (o.textId == 0x49) return o.value;
+    return 0;
+}
+
+bool photoModeActive() {
+    int game = xrt::currentGame();
+    if (game < 1 || game > 3) return false;
+    xrt::Module* m = xrt::Runtime::get().moduleByName(kProfiles[game].module);
+    if (!m) return false;
+    uint64_t host = peek<uint64_t>(m->base + kProfiles[game].hostPtr);
+    return host && peek<uint32_t>(host + kHostPhotoActive) != 0;
 }
 
 void queueHolster() {
@@ -508,8 +794,8 @@ std::vector<MapItem> readMapItems() {
     const Profile& p = kProfiles[game];
     xrt::Module* m = xrt::Runtime::get().moduleByName(p.module);
     if (!m) return out;
-    static const uint32_t kItems[4] = {0, 0x420d78, 0x532700, 0x4c0d28};
-    uint64_t items = peek<uint64_t>(m->base + kItems[game]);
+    if (!itemsRva(game)) return out;
+    uint64_t items = peek<uint64_t>(m->base + itemsRva(game));
     constexpr int kMaxItems = 256;
     int count = game == 2 ? peek<int16_t>(m->base + p.roomCount + 4) : kMaxItems;
     int rooms = peek<int16_t>(m->base + p.roomCount);
@@ -565,8 +851,8 @@ std::vector<std::string> debugItems() {
     const Profile& p = kProfiles[game];
     xrt::Module* m = xrt::Runtime::get().moduleByName(p.module);
     if (!m) return out;
-    static const uint32_t kItems[4] = {0, 0x420d78, 0x532700, 0x4c0d28};
-    uint64_t items = peek<uint64_t>(m->base + kItems[game]);
+    if (!itemsRva(game)) return out;
+    uint64_t items = peek<uint64_t>(m->base + itemsRva(game));
     int rooms = peek<int16_t>(m->base + p.roomCount);
     uint64_t roomBase = peek<uint64_t>(m->base + p.rooms);
     if (!items || !roomBase) return out;
@@ -629,8 +915,8 @@ LevelStats readStats() {
     if (!m || !peek<uint64_t>(m->base + p.lara + kLaraItem)) return st;
     // Live level statistics, the block the level-end card prints (found from its "%d.%02d%s" distance
     // row and the code that zeroes it on level start). Same layout in all three games.
-    static const uint32_t kLiveStats[4] = {0, 0x4f4bcc, 0x532d28, 0x594e24};
-    uint64_t b = m->base + kLiveStats[game];
+    if (!liveStatsRva(game)) return st;
+    uint64_t b = m->base + liveStatsRva(game);
     st.valid = true;
     st.timer = int(peek<uint32_t>(m->base + p.stats));
     st.ammoUsed = int(peek<uint32_t>(b + 0x08));

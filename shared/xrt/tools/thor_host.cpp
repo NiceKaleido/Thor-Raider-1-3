@@ -148,6 +148,21 @@ int main(int argc, char** argv) {
                     }
                     continue;
                 }
+                if (what[0] == 'K') {
+                    // K<module>@<rva>: make the function return immediately (needs XRT_HOOK_EXTRA for that RVA).
+                    size_t c = what.find('@');
+                    Runtime::get().setHook(what.substr(1, c - 1), uint32_t(std::stoul(what.substr(c + 1), nullptr, 16)),
+                                           [](xlate::CpuState* st) { st->gpr[xlate::RSP] += 8; });
+                    continue;
+                }
+                if (what[0] == 'O') { thor::queuePhotoMode(what.size() < 2 || what[1] != '0'); continue; }
+                if (what[0] == 'V') { size_t e = what.find('='); thor::queuePhotoSet(std::stoi(what.substr(1, e - 1)), std::stoi(what.substr(e + 1))); continue; }
+                if (what[0] == 'Z') {
+                    for (const auto& o : thor::readPhotoOptions())
+                        fprintf(stderr, "test: photo option %d text=%#x type=%d value=%d step=%d range=%d..%d\n", o.index, o.textId, o.type, o.value, o.step, o.min, o.max);
+                    continue;
+                }
+                if (what[0] == 'Y') { fprintf(stderr, "test: photo active=%d\n", int(thor::photoModeActive())); continue; }
                 if (what[0] == 'R') {
                     for (const auto& l : thor::debugItems()) fprintf(stderr, "test: raw %s\n", l.c_str());
                     continue;

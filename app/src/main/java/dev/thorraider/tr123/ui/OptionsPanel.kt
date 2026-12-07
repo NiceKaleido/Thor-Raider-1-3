@@ -174,7 +174,7 @@ fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
             }
             GameParagraph("Tabs", height = 11.dp, fallback = Classic.small)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (t in listOf("Inventory", "Map", "Saves", "Stats")) {
+                for (t in listOf("Inventory", "Map", "Saves", "Stats", "Photo")) {
                     SwitchRow(t, t !in AppState.hiddenTabs) { on ->
                         AppState.hiddenTabs = if (on) AppState.hiddenTabs - t else AppState.hiddenTabs + t
                         settings.hiddenTabs = AppState.hiddenTabs
@@ -267,6 +267,8 @@ fun OptionsPanel(activity: Activity, firstFocus: FocusRequester? = null) {
                     activity.startActivity(Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}")))
                 }
             }
+
+            GoldSection(installDir)
 
             SectionTitle("Translation")
             if (AppState.busy) LinearProgressIndicator(progress = { AppState.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)

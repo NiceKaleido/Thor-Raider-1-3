@@ -11,7 +11,7 @@ The APK contains no game assets and no code derived from the game. The user's ow
 - **Device:** an AYN Thor (Android 13). The app runs on the top screen and uses the bottom screen as a companion. It also runs without the bottom screen.
 - **The game:** your own copy of **Tomb Raider I-III Remastered on Steam** (app 2478970). This exact build is required:
   - **Steam build 25209630** (depot 2478971, manifest 8119698525739072643).
-  - The app translates the game's own Windows binaries on the device, and the lower-screen features read game memory at addresses specific to this build. Other builds are untested and the lower-screen features will not work with them. The SHA-256 hashes of the four binaries are listed under [Supported build](#supported-build-i-iii).
+  - The app translates the game's own Windows binaries on the device, and the lower-screen features read game memory at addresses specific to each build. Besides Steam build 25209630 the app knows the Challenge Mode Patch 3 binaries that the Gold Edition mod ships. Other builds run, but without the lower-screen features. The SHA-256 hashes are listed under [Supported builds](#supported-build-i-iii).
   - Versions from other stores (GOG, Epic, consoles) are not supported.
   - The app can download this exact build from your Steam library (see [Steam](#steam)). You can also copy the game folder from a PC (it holds `tomb123.exe` and the folders `1`, `2`, `3`).
 - **Storage:** about 6.2 GB for the game files plus a few hundred MB for the translation cache.
@@ -46,11 +46,17 @@ Options → App updates shows the installed version and checks this repository's
 - **Back** on the Thor (or **Guide** on an external controller) opens the options, which include Resume and Exit game.
 - **Bottom screen:**
   - A status strip with health, air, TR3 sprint and the equipped weapon with its ammo.
-  - Tabs: Inventory, Map, Saves, Stats and Options, plus an optional Trophies tab (Options → Achievements) that lists your Steam achievements.
+  - Tabs: Inventory, Map, Saves, Stats, Photo and Options, plus an optional Trophies tab (Options → Achievements) that lists your Steam achievements.
   - **Achievement sync:** with "Send unlocks to my Steam account" on, achievements you earn here are added to your Steam profile while you play. It is off by default, needs the Steam sign-in, and never removes achievements.
 - **Inventory:** weapons, key items and other items, shown with the game's own 3D icons. Tap an item, then Equip or Use. Keys and puzzle items still have to be used through the in-game ring.
 - **Restart warning:** skip logos, boot into and game folder only apply when the game starts. If you change one during play, the options show "Restart required" with a Restart game button. Restarting ends the game process (progress since your last save is lost) and boots straight back in through a small helper activity running in its own process.
 - **Options:** theme, controller layout (Nintendo by default, matching the Thor; Xbox and PlayStation change the on-screen button prompts), frame rate (60, 120, Unlimited), vibration feedback, hiding the game's own bars, and startup shortcuts.
+
+- **Photo tab:** Photo mode enters and leaves the game's photo mode; its settings (roll, field of view, vignette, pose, face, outfit, weapon) are set on the lower screen and the camera moves with the sticks. Screenshot saves the upper screen without the menu to Pictures/Screenshots/Tomb Raider I-III.
+
+### Gold Edition
+
+Options → System → Gold Edition installs the [Gold Edition](https://www.nexusmods.com/tombraidertrilogyremastered/mods/945) mod (v1.4) into the game folder. Download either package on another device (Nexus needs an account), copy the zip to the Thor, then choose it with "Choose zip…" (or the unpacked folder with "Choose folder…") and tap Install. The official installer package is unpacked directly from its MSI and cabinets, so nothing has to run on Windows. Installing takes several minutes for about 15 GB; the files it replaces (3.6 GB) are moved to `.thor-gold-backup` in the game folder. The first game start translates the mod's binaries once. "Remove Gold Edition" restores the original files and deletes the added ones.
 
 ### No game content in the app
 
@@ -84,6 +90,15 @@ Expect AI-made mistakes. Please report bugs with your game build and steps to re
 | `1/tomb1.dll` | `979990f9a2db7474e2b18f204d748cecb5aae2b72cec5ed05e0a2353683a1687` |
 | `2/tomb2.dll` | `c91e8fe752d765f0ee6b52bf0cc5016c33ee9d850fe001272f17a302c6253d1a` |
 | `3/tomb3.dll` | `067a18610ea06f28ae63e615d8b0986cf2a87383e2acb61f1faf37a175102e30` |
+
+Gold Edition v1.4 replaces the binaries with the Challenge Mode Patch 3 build (PE time stamps `6a4b7c28` / `6a4b7c3f` / `6a4b7c37` for the DLLs). The app tells builds apart by the DLL's PE time stamp; the Patch 3 addresses in `game_state.cpp` were ported from 25209630 by matching the code around every use (structure layouts are identical, data moved by about −0x1000).
+
+| Gold Edition v1.4 | SHA-256 |
+| --- | --- |
+| `tomb123.exe` | `b0c53c7716c674c1a3277c067b8ca35effe802374a9a9f138ffad7766ac7b098` |
+| `1/tomb1.dll` | `36e236dfb9c9028cbefa60e3c8ff6aeaef31853a6957a5de9b647f7c1016f909` |
+| `2/tomb2.dll` | `23ba618551e8de9bae24e5e969f8b34db95a84a73e92a7aa5626e5f30ea05170` |
+| `3/tomb3.dll` | `001e2fd100557bd3b18885cfd3ec484cc67f062c73cd1964ffe420cba53916ba` |
 
 ## Binary structure
 

@@ -1,12 +1,14 @@
 #include "platform_android.h"
 
 #include "xrt/clock.h"
+#include "game_state.h"
 
 #include <EGL/eglext.h>
 #include <GLES3/gl32.h>
 #include <android/log.h>
 #include <dlfcn.h>
 
+#include <algorithm>
 #include <thread>
 #include <chrono>
 #include <cstring>
@@ -122,6 +124,8 @@ void AndroidPlatform::swapBuffers() {
             clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, nullptr);
         }
     }
+    if (int v = thor::photoVignette(); v > 0) drawVignette(float(v) / 100.0f);
+    if (captureCountdown_ > 0 && --captureCountdown_ == 0) captureFrame();
     eglSwapBuffers(display_, surface_);
     if (xrt::gamePaused()) {
         xrt::waitWhileGamePaused();
@@ -276,6 +280,149 @@ void AndroidPlatform::audioClose() {
         AAudioStream_close(stream_);
         stream_ = nullptr;
     }
+}
+
+
+// The photo menu is hidden first (setPhotoCapture) and the frame is read two swaps later, so the shot shows
+// only the scene. Read from the default framebuffer right before it is presented.
+void AndroidPlatform::requestCapture() {
+    thor::setPhotoCapture(true);
+    captureCountdown_ = 3;
+}
+
+void AndroidPlatform::captureFrame() {
+    int w = 0, h = 0;
+    windowSize(w, h);
+    if (w <= 0 || h <= 0) {
+        thor::setPhotoCapture(false);
+        return;
+    }
+    GLint fb = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fb);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    std::vector<uint8_t> rgba(size_t(w) * size_t(h) * 4);
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    glBindFramebuffer(GL_FRAMEBUFFER, GLuint(fb));
+    thor::setPhotoCapture(false);
+    std::vector<uint32_t> argb(size_t(w) * size_t(h));
+    for (int y = 0; y < h; ++y) {
+        const uint8_t* src = rgba.data() + size_t(h - 1 - y) * size_t(w) * 4;
+        uint32_t* dst = argb.data() + size_t(y) * size_t(w);
+        for (int x = 0; x < w; ++x, src += 4) dst[x] = 0xff000000u | (uint32_t(src[0]) << 16) | (uint32_t(src[1]) << 8) | src[2];
+    }
+    std::lock_guard g(captureMu_);
+    capture_ = std::move(argb);
+    captureW_ = w;
+    captureH_ = h;
+    captureReady_ = true;
+}
+
+bool AndroidPlatform::takeCapture(std::vector<uint32_t>& argb, int& w, int& h) {
+    std::lock_guard g(captureMu_);
+    if (!captureReady_) return false;
+    argb = std::move(capture_);
+    w = captureW_;
+    h = captureH_;
+    captureReady_ = false;
+    return true;
+}
+
+
+// Photo-mode vignette: a full-screen triangle darkening towards the corners, drawn over the finished frame.
+// All GL state it touches is saved and restored, so the game's renderer is not affected.
+void AndroidPlatform::drawVignette(float strength) {
+    if (!vignetteProgram_) {
+        const char* vs = "#version 300 es\n"
+                         "out vec2 uv;\n"
+                         "void main() {\n"
+                         "  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);\n"
+                         "  uv = p * 0.5 + 0.5;\n"
+                         "  gl_Position = vec4(p, 0.0, 1.0);\n"
+                         "}\n";
+        const char* fs = "#version 300 es\n"
+                         "precision mediump float;\n"
+                         "in vec2 uv;\n"
+                         "uniform float uStrength;\n"
+                         "uniform float uAspect;\n"
+                         "out vec4 color;\n"
+                         "void main() {\n"
+                         "  vec2 d = (uv - 0.5) * vec2(uAspect, 1.0);\n"
+                         "  float r = length(d) / length(vec2(uAspect, 1.0) * 0.5);\n"
+                         "  color = vec4(0.0, 0.0, 0.0, smoothstep(0.15, 0.95, r) * uStrength);\n"
+                         "}\n";
+        auto compile = [](GLenum type, const char* src) {
+            GLuint sh = glCreateShader(type);
+            glShaderSource(sh, 1, &src, nullptr);
+            glCompileShader(sh);
+            return sh;
+        };
+        GLuint v = compile(GL_VERTEX_SHADER, vs), f = compile(GL_FRAGMENT_SHADER, fs);
+        vignetteProgram_ = glCreateProgram();
+        glAttachShader(vignetteProgram_, v);
+        glAttachShader(vignetteProgram_, f);
+        glLinkProgram(vignetteProgram_);
+        glDeleteShader(v);
+        glDeleteShader(f);
+        GLint ok = 0;
+        glGetProgramiv(vignetteProgram_, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            LOGE("vignette shader failed to link");
+            glDeleteProgram(vignetteProgram_);
+            vignetteProgram_ = 0;
+            return;
+        }
+        vignetteStrengthLoc_ = glGetUniformLocation(vignetteProgram_, "uStrength");
+        vignetteAspectLoc_ = glGetUniformLocation(vignetteProgram_, "uAspect");
+        glGenVertexArrays(1, &vignetteVao_);
+    }
+    int w = 0, h = 0;
+    windowSize(w, h);
+    if (w <= 0 || h <= 0) return;
+    GLint prog, vao, fb, viewport[4], srcRgb, dstRgb, srcA, dstA, eqRgb, eqA;
+    GLboolean blend = glIsEnabled(GL_BLEND), depth = glIsEnabled(GL_DEPTH_TEST), cull = glIsEnabled(GL_CULL_FACE),
+              scissor = glIsEnabled(GL_SCISSOR_TEST), stencil = glIsEnabled(GL_STENCIL_TEST);
+    GLboolean mask[4];
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fb);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetIntegerv(GL_BLEND_SRC_RGB, &srcRgb);
+    glGetIntegerv(GL_BLEND_DST_RGB, &dstRgb);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &srcA);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &dstA);
+    glGetIntegerv(GL_BLEND_EQUATION_RGB, &eqRgb);
+    glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &eqA);
+    glGetBooleanv(GL_COLOR_WRITEMASK, mask);
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glViewport(0, 0, w, h);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glUseProgram(vignetteProgram_);
+    glUniform1f(vignetteStrengthLoc_, std::clamp(strength, 0.0f, 1.0f));
+    glUniform1f(vignetteAspectLoc_, float(w) / float(h));
+    glBindVertexArray(vignetteVao_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    glBindVertexArray(GLuint(vao));
+    glUseProgram(GLuint(prog));
+    glColorMask(mask[0], mask[1], mask[2], mask[3]);
+    glBlendEquationSeparate(GLenum(eqRgb), GLenum(eqA));
+    glBlendFuncSeparate(GLenum(srcRgb), GLenum(dstRgb), GLenum(srcA), GLenum(dstA));
+    if (!blend) glDisable(GL_BLEND);
+    if (depth) glEnable(GL_DEPTH_TEST);
+    if (cull) glEnable(GL_CULL_FACE);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+    if (stencil) glEnable(GL_STENCIL_TEST);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, GLuint(fb));
 }
 
 }

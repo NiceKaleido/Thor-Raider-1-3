@@ -95,12 +95,22 @@ bool buildObjects(const PeImage& pe, const std::string& name, const std::string&
     LiftOptions lo;
     lo.prefix = prefix;
     std::string hookKey;
-    auto hooks = topts.hookRvas.find(lower(name));
-    if (hooks != topts.hookRvas.end())
-        for (uint32_t r : hooks->second) {
-            lo.dispatchTargets.insert(pe.imageBase() + r);
-            hookKey += std::to_string(r) + ",";
-        }
+    // Hook lists for this exact build ("<name>@<PE time stamp>") and for the module name in general.
+    uint32_t stamp = 0;
+    if (pe.file().size() >= 0x40) {
+        uint32_t lfanew;
+        std::memcpy(&lfanew, pe.file().data() + 0x3c, 4);
+        if (uint64_t(lfanew) + 12 <= pe.file().size()) std::memcpy(&stamp, pe.file().data() + lfanew + 8, 4);
+    }
+    char stampKey[16];
+    snprintf(stampKey, sizeof stampKey, "@%08x", stamp);
+    std::set<uint32_t> hookSet;
+    for (const std::string& k : {lower(name) + stampKey, lower(name)})
+        if (auto it = topts.hookRvas.find(k); it != topts.hookRvas.end()) hookSet.insert(it->second.begin(), it->second.end());
+    for (uint32_t r : hookSet) {
+        lo.dispatchTargets.insert(pe.imageBase() + r);
+        hookKey += std::to_string(r) + ",";
+    }
     std::string features = hostFeatures();
     char key[192];
     snprintf(key, sizeof key, "%s-%016" PRIx64 "-%s-%s-%s-%08" PRIx64, prefix.c_str(), fnv(pe.file()), kTranslatorVersion,

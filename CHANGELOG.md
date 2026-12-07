@@ -4,8 +4,20 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
+### Added
+- Photo tab: enters and leaves the game's photo mode and mirrors all its settings on the lower screen (camera roll and field of view as sliders, vignette, pose, face, outfit, weapon). Choices go through the game's own menu, so they behave as in the game; outfits you have not unlocked are skipped. With "Hide the game's bars" on, the photo menu is hidden on the upper screen.
+- Screenshot button (Photo tab): saves the upper screen without the photo menu as a PNG in Pictures/Screenshots/Tomb Raider I-III.
+- Vignette: the remaster has no vignette effect, so the app draws it over the upper screen while photo mode is on.
+- Gold Edition (Nexus mod 945): Options → System → Gold Edition installs it from its zip (either package: "No Installer" or the official installer, whose MSI and cabinets are unpacked directly) or from the unpacked folder, chosen in the file browser. The files it replaces are moved to a backup inside the game folder, and "Remove Gold Edition" puts the original game back exactly. Verify/repair on the Steam tab is off while it is installed.
+- Gold Edition ships its own game binaries (Challenge Mode Patch 3 build); all lower-screen features (inventory, map, saves, stats, status, photo mode) support that build too. Builds the app does not know still run, with those features switched off.
+
 ### Changed
 - Options are split into sub-tabs (Display, Controls, Startup, Steam, System); Resume, Exit and the restart notice stay on top. Explanations under settings are smaller and faded.
+
+### Fixed
+- Translating changed game binaries on the device (first start after installing a mod or a new game version) crashed when reporting progress.
 
 ## [0.3.0] - 2026-12-06
 

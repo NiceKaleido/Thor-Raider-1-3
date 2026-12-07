@@ -90,6 +90,18 @@ std::vector<MapItem> readMapItems();
 void queueUseItem(int object);
 void queueSound(int sfx);
 void queueHolster();
+void queuePhotoMode(bool on);
+// One photo-mode option record (text id is the game's PM_* text: 0x43 roll, 0x44 FOV, 0x47 filter, 0x49 vignette,
+// 0x4B pose, 0x4C face, 0x4D outfit, 0x4E weapon, ...). type 2/3 = slider, 4/5 = choice.
+struct PhotoOption {
+    int index, textId, type, value, step, min, max;
+};
+std::vector<PhotoOption> readPhotoOptions();
+void queuePhotoSet(int option, int value);
+void setPhotoCapture(bool on);
+uint32_t photoOutfitUnlocks();
+int photoVignette();
+bool photoModeActive();
 void queueChooseItem(int object);
 void queueQuickSave(int slot);
 void queueQuickLoad(int slot);

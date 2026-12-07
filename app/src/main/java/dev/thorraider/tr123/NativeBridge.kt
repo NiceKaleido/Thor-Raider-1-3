@@ -28,6 +28,13 @@ object NativeBridge {
     external fun mapState(): IntArray
     external fun room(room: Int): IntArray
     external fun mapItems(): IntArray
+    external fun photoMode(on: Boolean)
+    external fun photoActive(): Boolean
+    external fun photoOptions(): IntArray
+    external fun photoSet(option: Int, value: Int)
+    external fun photoOutfitUnlocks(): Int
+    external fun requestScreenshot()
+    external fun takeScreenshot(): IntArray?
     external fun levelSprite(installDir: String, game: Int, level: String, objectId: Int): IntArray?
     external fun quickSave(slot: Int)
     external fun quickLoad(slot: Int)

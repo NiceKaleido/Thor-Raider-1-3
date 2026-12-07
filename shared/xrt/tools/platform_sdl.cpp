@@ -264,6 +264,9 @@ bool SdlPlatform::audioOpen(int rate, int channels, int bits) {
         fprintf(stderr, "SDL audio: %s\n", SDL_GetError());
         return false;
     }
+    // The harness is muted unless XRT_AUDIO=1: the stream still plays (the game paces itself on the queue),
+    // just at zero gain, so test runs on the Mac stay silent.
+    if (!getenv("XRT_AUDIO")) SDL_SetAudioStreamGain(static_cast<SDL_AudioStream*>(audio_), 0.0f);
     SDL_ResumeAudioStreamDevice(static_cast<SDL_AudioStream*>(audio_));
     return true;
 }

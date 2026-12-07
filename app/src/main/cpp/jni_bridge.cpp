@@ -114,6 +114,14 @@ JNIEXPORT jstring JNICALL Java_dev_thorraider_tr123_NativeBridge_pretranslate(JN
     std::string install = str(env, jinstall), cache = str(env, jcache);
     jclass cls = env->GetObjectClass(listener);
     jmethodID onProgress = env->GetMethodID(cls, "onProgress", "(Ljava/lang/String;F)V");
+    // Progress comes from the translator's worker threads: they need a global reference, a local one is only
+    // valid on this thread.
+    jobject listenerRef = env->NewGlobalRef(listener);
+    struct Release {
+        JNIEnv* env;
+        jobject ref;
+        ~Release() { env->DeleteGlobalRef(ref); }
+    } release{env, listenerRef};
     std::filesystem::create_directories(cache);
     const char* files[] = {"tomb123.exe", "1/tomb1.dll", "2/tomb2.dll", "3/tomb3.dll"};
     for (const char* f : files) {
@@ -130,7 +138,7 @@ JNIEXPORT jstring JNICALL Java_dev_thorraider_tr123_NativeBridge_pretranslate(JN
                 attached = true;
             }
             jstring s = e->NewStringUTF(name.c_str());
-            e->CallVoidMethod(listener, onProgress, s, jfloat(p));
+            e->CallVoidMethod(listenerRef, onProgress, s, jfloat(p));
             e->DeleteLocalRef(s);
             if (attached) gVm->DetachCurrentThread();
         };
@@ -244,6 +252,35 @@ JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_titleLoad(JNIEnv*,
 JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_chooseItem(JNIEnv*, jobject, jint object) { thor::queueChooseItem(object); }
 
 JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_holster(JNIEnv*, jobject) { thor::queueHolster(); }
+
+JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_photoMode(JNIEnv*, jobject, jboolean on) { thor::queuePhotoMode(on); }
+
+JNIEXPORT jboolean JNICALL Java_dev_thorraider_tr123_NativeBridge_photoActive(JNIEnv*, jobject) { return thor::photoModeActive(); }
+
+JNIEXPORT jintArray JNICALL Java_dev_thorraider_tr123_NativeBridge_photoOptions(JNIEnv* env, jobject) {
+    std::vector<jint> v;
+    for (const auto& o : thor::readPhotoOptions()) v.insert(v.end(), {o.index, o.textId, o.type, o.value, o.step, o.min, o.max});
+    jintArray out = env->NewIntArray(jsize(v.size()));
+    if (!v.empty()) env->SetIntArrayRegion(out, 0, jsize(v.size()), v.data());
+    return out;
+}
+
+JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_photoSet(JNIEnv*, jobject, jint option, jint value) { thor::queuePhotoSet(option, value); }
+
+JNIEXPORT jint JNICALL Java_dev_thorraider_tr123_NativeBridge_photoOutfitUnlocks(JNIEnv*, jobject) { return jint(thor::photoOutfitUnlocks()); }
+
+JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_requestScreenshot(JNIEnv*, jobject) { thor::androidPlatform().requestCapture(); }
+
+JNIEXPORT jintArray JNICALL Java_dev_thorraider_tr123_NativeBridge_takeScreenshot(JNIEnv* env, jobject) {
+    std::vector<uint32_t> px;
+    int w = 0, h = 0;
+    if (!thor::androidPlatform().takeCapture(px, w, h)) return nullptr;
+    jintArray out = env->NewIntArray(jsize(px.size() + 2));
+    jint dims[2] = {w, h};
+    env->SetIntArrayRegion(out, 0, 2, dims);
+    env->SetIntArrayRegion(out, 2, jsize(px.size()), reinterpret_cast<const jint*>(px.data()));
+    return out;
+}
 
 JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_playSound(JNIEnv*, jobject, jint sfx) { thor::queueSound(sfx); }
 

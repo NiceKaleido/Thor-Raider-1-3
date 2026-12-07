@@ -151,10 +151,13 @@ private fun SteamContent(activity: Activity, settings: Settings, installDir: Str
         if (GameDownload.running) LinearProgressIndicator(progress = { GameDownload.progress }, modifier = Modifier.fillMaxWidth(), color = Classic.torch)
         InfoText(GameDownload.status)
     }
+    // Verifying would put the original files back over the mod while its backup still lists them.
+    val gold = remember(installDir, GoldState.busy) { dev.thorraider.tr123.GoldEdition.installed(installDir) }
+    if (gold) InfoText("Gold Edition is installed. Remove it first (Options, System) to verify or repair the game files.")
     GameButton(
         if (settings.installLooksValid()) "Verify / repair game files" else "Download from Steam",
         textHeight = 15.dp,
-        enabled = !GameDownload.running && !inGame && (SteamSession.phase == SteamSession.Phase.SIGNED_IN || SteamSession.hasToken),
+        enabled = !gold && !GameDownload.running && !inGame && (SteamSession.phase == SteamSession.Phase.SIGNED_IN || SteamSession.hasToken),
     ) {
         Feedback.choose()
         GameDownload.start(activity, installDir) { ok ->

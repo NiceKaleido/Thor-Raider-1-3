@@ -86,7 +86,7 @@ class CompanionPresentation(val host: ComponentActivity, display: android.view.D
 
 @Composable
 fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentation) {
-    val tabs = listOf("Inventory", "Map", "Saves", "Stats").filter { it !in AppState.hiddenTabs } +
+    val tabs = listOf("Inventory", "Map", "Saves", "Stats", "Photo").filter { it !in AppState.hiddenTabs } +
         (if (AppState.achievementsTab) listOf("Trophies") else emptyList()) + "Options"
     var tab by remember { mutableStateOf("Inventory") }
     LaunchedEffect(tabs) { if (tab !in tabs) tab = tabs.first() }
@@ -126,6 +126,7 @@ fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentat
                         "Inventory" -> dev.thorraider.tr123.ui.InventoryPanel()
                         "Stats" -> dev.thorraider.tr123.ui.StatsPanel()
                         "Saves" -> dev.thorraider.tr123.ui.SavesPanel()
+                        "Photo" -> dev.thorraider.tr123.ui.PhotoPanel()
                         "Trophies" -> dev.thorraider.tr123.ui.AchievementsPanel()
                         else -> GameText("Coming soon", height = 16.dp, fallback = Classic.body)
                     }
