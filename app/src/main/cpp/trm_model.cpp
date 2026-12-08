@@ -39,12 +39,17 @@ bool loadTrmModel(const std::string& path, const std::string& texDir, TrmModel& 
         if (error) *error = "not a TRM file: " + path;
         return false;
     }
-    uint32_t groups = rd<uint32_t>(d, 0x34);
-    if (groups == 0 || groups > 64) {
+    // Header: shader count at 4, that many 44-byte shader records, the texture count, that many u16 texture numbers
+    // (padded to 4 bytes), a zero dword, then the index and vertex counts. Byte 15 of each vertex picks the texture
+    // (1-based).
+    uint32_t shaders = rd<uint32_t>(d, 4);
+    size_t th = 8 + size_t(shaders) * 44;
+    uint32_t texCount = shaders <= 16 && th + 4 <= d.size() ? rd<uint32_t>(d, th) : 0;
+    if (texCount == 0 || texCount > 64 || th + 4 + size_t(texCount) * 2 + 16 > d.size()) {
         if (error) *error = "unsupported TRM layout";
         return false;
     }
-    size_t p = 0x38 + size_t(groups) * 8;
+    size_t p = th + 4 + (size_t(texCount) * 2 + 3) / 4 * 4 + 4;
     uint32_t ni = rd<uint32_t>(d, p), nv = rd<uint32_t>(d, p + 4);
     size_t io = p + 8, vo = io + size_t(ni) * 2;
     if (vo + size_t(nv) * 24 != d.size()) {
@@ -77,22 +82,29 @@ bool loadTrmModel(const std::string& path, const std::string& texDir, TrmModel& 
         out.radius = std::max(out.radius, std::sqrt(dx * dx + dy * dy + dz * dz));
     }
     out.groups.clear();
-    std::map<uint32_t, int> texIndex;
-    for (uint32_t g = 0; g < groups; ++g) {
-        uint32_t tex = rd<uint32_t>(d, 0x38 + size_t(g) * 8);
-        uint32_t start = rd<uint32_t>(d, 0x3c + size_t(g) * 8);
-        if (!texIndex.count(tex)) {
-            TrmTexture t;
-            if (!loadDdsImage(texDir + "/" + std::to_string(tex) + ".DDS", 512, t.rgba, t.width, t.height, false)) {
-                t.width = t.height = 1;
-                t.rgba = {160, 160, 160, 255};
-            }
-            texIndex[tex] = int(out.textures.size());
-            out.textures.push_back(std::move(t));
+    out.textures.clear();
+    for (uint32_t t = 0; t < texCount; ++t) {
+        TrmTexture tx;
+        if (!loadDdsImage(texDir + "/" + std::to_string(rd<uint16_t>(d, th + 4 + size_t(t) * 2)) + ".DDS", 512, tx.rgba, tx.width, tx.height, false)) {
+            tx.width = tx.height = 1;
+            tx.rgba = {160, 160, 160, 255};
         }
-        out.groups.push_back({start, texIndex[tex]});
+        out.textures.push_back(std::move(tx));
     }
-    std::sort(out.groups.begin(), out.groups.end(), [](const TrmGroup& a, const TrmGroup& b) { return a.start < b.start; });
+    // Sort the triangles by texture so each texture is one index range.
+    auto texOf = [&](uint16_t v) {
+        int t = v < nv ? int(d[vo + size_t(v) * 24 + 15]) - 1 : 0;
+        return t >= 0 && t < int(texCount) ? t : 0;
+    };
+    std::vector<std::vector<uint16_t>> byTex(texCount);
+    for (size_t t = 0; t + 2 < out.indices.size(); t += 3)
+        byTex[size_t(texOf(out.indices[t]))].insert(byTex[size_t(texOf(out.indices[t]))].end(), out.indices.begin() + long(t), out.indices.begin() + long(t) + 3);
+    out.indices.clear();
+    for (uint32_t t = 0; t < texCount; ++t) {
+        if (byTex[t].empty()) continue;
+        out.groups.push_back({uint32_t(out.indices.size()), int(t)});
+        out.indices.insert(out.indices.end(), byTex[t].begin(), byTex[t].end());
+    }
     return true;
 }
 

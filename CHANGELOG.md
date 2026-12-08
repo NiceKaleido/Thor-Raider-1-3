@@ -4,6 +4,9 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+### Fixed
+- Inventory models: about 330 item models that use several textures or render passes (passports, map compass, several keys and puzzle items) failed to load and showed no picture; they now load with their textures.
+
 ## [1.0.0] - 2026-12-08
 
 ### Added
