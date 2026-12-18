@@ -40,9 +40,11 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = System.getenv("THOR_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("THOR_KEY_ALIAS")
-                keyPassword = System.getenv("THOR_KEY_PASSWORD")
+                // One password for store and key; the alias is fixed (not a secret).
+                val password = System.getenv("THOR_KEYSTORE_PASSWORD")?.trim()
+                storePassword = password
+                keyAlias = "thorraider"
+                keyPassword = password
             }
         }
     }

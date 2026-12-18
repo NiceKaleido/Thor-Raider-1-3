@@ -442,7 +442,7 @@ A TR2 callback (`tomb2.dll+0x7ABF0`) was only referenced through `lea r9, [rip+â
 - LLVM for Android is built once from the pinned version (`scripts/build-llvm-android.sh`, with a host `llvm-tblgen` built first) and cached. The first run takes about an hour; later runs only build the app.
 - The workflow fails if the APK contains any game-like file (`.dds`, `.phd`, `.tr2`, `.trm`, `.ogg`, `.exe`, `.dll` and so on).
 - **Releases:** pushing a tag `vX.Y.Z` publishes a GitHub release named after it, with the APK and the matching section of `CHANGELOG.md` as notes.
-- **Signing:** with the repository secrets `KEYSTORE_BASE64` (a base64-encoded keystore), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`, release APKs are signed with that key, so later releases install as updates (also through the in-app updater, which checks the key before installing). Without them the APK is signed with the runner's temporary debug key, and the release notes say so.
+- **Signing:** with the repository secrets `KEYSTORE_BASE64` (a base64-encoded keystore with the key `thorraider`) and `KEYSTORE_PASSWORD` (store and key password), release APKs are signed with that key, so later releases install as updates (also through the in-app updater, which checks the key before installing). Without them the APK is signed with the runner's temporary debug key, and the release notes say so.
 
 ## Roadmap
 

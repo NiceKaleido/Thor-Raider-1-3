@@ -66,8 +66,6 @@ jobs:
       - name: Build APK
         env:
           THOR_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          THOR_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          THOR_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Check the APK holds no game files
