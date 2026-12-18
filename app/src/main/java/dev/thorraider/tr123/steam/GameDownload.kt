@@ -37,6 +37,8 @@ object GameDownload {
     fun start(context: Context, target: String, onDone: (Boolean) -> Unit) {
         if (running) return
         running = true
+        // Game files are written while they download; the game font is read again once they are complete.
+        dev.thorraider.tr123.ui.GameFonts.reset()
         finished = false
         progress = 0f
         status = "Signing in..."
@@ -113,6 +115,7 @@ object GameDownload {
         } finally {
             if (lock.isHeld) lock.release()
             running = false
+            dev.thorraider.tr123.ui.GameFonts.reset()
             onDone(ok)
         }
     }

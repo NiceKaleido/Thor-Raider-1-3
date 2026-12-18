@@ -40,9 +40,18 @@ object GameFonts {
     private val failures = java.util.concurrent.ConcurrentHashMap<Int, Long>()
     var installDir: String = ""
 
+    /** Forgets the loaded fonts (they are read again from the game files on next use). */
+    fun reset() {
+        fonts.clear()
+        failures.clear()
+        loading.clear()
+    }
+
     fun get(game: Int): GameFont? {
         val classic = ThemeState.classic
         val key = game * 2 + if (classic) 1 else 0
+        // A download fills the font files piece by piece: until it is done, the fallback typeface is used.
+        if (dev.thorraider.tr123.steam.GameDownload.running) return null
         fonts[key]?.let { return it }
         val now = android.os.SystemClock.elapsedRealtime()
         if (installDir.isEmpty() || now - (failures[key] ?: 0L) < 5000L || !loading.add(key)) return fonts[game * 2]
