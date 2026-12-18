@@ -42,6 +42,7 @@ class LauncherActivity : ComponentActivity() {
         dev.thorraider.tr123.steam.SteamSession.init(this)
         super.onCreate(savedInstanceState)
         AppState.init(this)
+        dev.thorraider.tr123.ui.Pickers.register(this)
         dev.thorraider.tr123.update.Updater.checkIfDue(this)
         setContent { ClassicTheme { LauncherScreen() } }
         val settings = Settings(this)

@@ -27,6 +27,7 @@ class GameActivity : ComponentActivity(), SurfaceHolder.Callback {
         dev.thorraider.tr123.steam.SteamSession.init(this)
         super.onCreate(savedInstanceState)
         settings = Settings(this)
+        dev.thorraider.tr123.ui.Pickers.register(this)
         current = this
         dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = settings.achievementSync
         dev.thorraider.tr123.steam.SteamAchievements.tabEnabled = settings.achievementsTab

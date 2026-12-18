@@ -49,7 +49,11 @@ class CompanionPresentation(val host: ComponentActivity, display: android.view.D
             setViewTreeLifecycleOwner(host)
             setViewTreeSavedStateRegistryOwner(host)
             setViewTreeViewModelStoreOwner(host)
-            setContent { ClassicTheme { CompanionScreen(host, this@CompanionPresentation) } }
+            setContent {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides host) {
+                    ClassicTheme { CompanionScreen(host, this@CompanionPresentation) }
+                }
+            }
         }
         setContentView(view)
         window?.decorView?.let {

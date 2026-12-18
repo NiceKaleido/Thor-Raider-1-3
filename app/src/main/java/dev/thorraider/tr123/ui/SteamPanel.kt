@@ -171,33 +171,41 @@ private fun SteamContent(activity: Activity, settings: Settings, installDir: Str
     SaveSection(activity, settings)
 }
 
+/** Save file messages; app-wide so file browser results land even after the lower screen was rebuilt. */
+private object SaveFileState {
+    var message by mutableStateOf("")
+    var refresh by mutableIntStateOf(0)
+}
+
 @Composable
 private fun SaveSection(activity: Activity, settings: Settings) {
     val inGame = AppState.inGame
-    var message by remember { mutableStateOf("") }
-    var refresh by remember { mutableIntStateOf(0) }
+    var message by SaveFileState::message
+    var refresh by SaveFileState::refresh
     var cloud by remember { mutableStateOf<CloudSaves.CloudSave?>(null) }
     var busy by remember { mutableStateOf(false) }
     var confirmUpload by remember { mutableStateOf(false) }
     val file = SaveFiles.file(settings)
     val summary = remember(refresh) { SaveFiles.describe(file) }
 
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    // Results arrive after the lower screen may have been rebuilt: they only touch SaveFileState.
+    val app = activity.applicationContext
+    val importDone: (android.net.Uri?) -> Unit = { uri ->
         if (uri != null) {
-            message = runCatching { SaveFiles.import(activity, settings, uri) }.getOrElse { "Import failed: ${it.message}" }
-            refresh++
+            SaveFileState.message = runCatching { SaveFiles.import(app, settings, uri) }.getOrElse { "Import failed: ${it.message}" }
+            SaveFileState.refresh++
         }
     }
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) message = runCatching { SaveFiles.export(activity, settings, uri) }.getOrElse { "Export failed: ${it.message}" }
+    val exportDone: (android.net.Uri?) -> Unit = { uri ->
+        if (uri != null) SaveFileState.message = runCatching { SaveFiles.export(app, settings, uri) }.getOrElse { "Export failed: ${it.message}" }
     }
 
     SectionTitle("Save file")
     InfoText("This device: $summary")
     if (inGame) InfoText("Close the game to import saves; the running game would overwrite them.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GameButton("Import file", textHeight = 15.dp, enabled = !inGame) { importer.launch(arrayOf("*/*")) }
-        GameButton("Export file", textHeight = 15.dp, enabled = file.isFile) { exporter.launch("savegame.dat") }
+        GameButton("Import file", textHeight = 15.dp, enabled = !inGame) { Pickers.openDocument(arrayOf("*/*"), importDone)?.let { message = it } }
+        GameButton("Export file", textHeight = 15.dp, enabled = file.isFile) { Pickers.createDocument("savegame.dat", exportDone)?.let { message = it } }
         GameButton("To Steam Cloud", textHeight = 15.dp, enabled = file.isFile && !busy && (SteamSession.phase == SteamSession.Phase.SIGNED_IN || SteamSession.hasToken)) {
             confirmUpload = true
             cloud = null
