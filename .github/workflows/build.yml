@@ -46,6 +46,10 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # Caches Gradle's downloads between runs, so Maven Central is not asked for every
+      # dependency on each build (it answers 429 Too Many Requests when asked too often).
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Android NDK, CMake and Ninja
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -81,7 +85,14 @@ jobs:
       - name: Build APK
         env:
           THOR_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: ./gradlew --no-daemon :app:assembleRelease
+        # Retries after a pause when a dependency download is refused (Maven Central rate limit).
+        run: |
+          for attempt in 1 2 3 4; do
+            ./gradlew --no-daemon :app:assembleRelease && exit 0
+            [ "$attempt" = 4 ] && exit 1
+            echo "Build failed (attempt $attempt), retrying in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
 
       - name: Check the APK holds no game files
         run: |
