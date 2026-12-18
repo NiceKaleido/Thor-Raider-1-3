@@ -25,6 +25,9 @@ object Pickers {
     private var current: Launchers? = null
     private var pending: ((Uri?) -> Unit)? = null
 
+    /** A file browser the app opened is in front: the activities keep the lower screen up meanwhile. */
+    val open: Boolean get() = pending != null
+
     fun register(activity: ComponentActivity) {
         val deliver: (Uri?) -> Unit = { uri -> pending.also { pending = null }?.invoke(uri) }
         val l = Launchers(

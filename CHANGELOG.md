@@ -10,6 +10,7 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 - Opening Options, System on the lower screen crashed the app (the Gold Edition file pickers had no activity to report back to).
 - Gold Edition: a zip or folder chosen from the lower screen was ignored (the lower screen is rebuilt while the file browser covers the app, which dropped the answer). Files picked from Recent, Downloads or a search are accepted too.
 - Save file Import and Export on the lower screen did nothing (Export left an empty file) for the same reason.
+- The lower screen stays up while the file browser is open instead of falling back to the system home screen.
 
 ## [1.1.0] - 2026-12-18
 
