@@ -25,6 +25,8 @@ LaraStatus readLaraStatus();
 
 std::map<std::string, std::set<uint32_t>> hudHookRvas();
 void setGameHudHidden(bool hidden);
+// Hides the game's photo menu on the upper screen while the lower screen's Photo tab is on.
+void setPhotoMenuHidden(bool hidden);
 
 struct InventoryItem {
     int ring = 0;

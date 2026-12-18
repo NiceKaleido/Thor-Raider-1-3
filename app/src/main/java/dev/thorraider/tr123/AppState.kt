@@ -131,7 +131,10 @@ object AppState {
             openCompanion(activity)
         } else {
             closeCompanion()
-            if (inGame) NativeBridge.setGameHudHidden(false)
+            if (inGame) {
+                NativeBridge.setGameHudHidden(false)
+                NativeBridge.setPhotoMenuHidden(false)
+            }
             focusTopScreen(activity)
         }
     }

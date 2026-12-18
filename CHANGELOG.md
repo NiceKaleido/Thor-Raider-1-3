@@ -4,7 +4,12 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+### Changed
+- Smaller inventory tiles; a selected item no longer takes up most of a row.
+- The game's photo menu is hidden on the upper screen whenever the lower screen's Photo tab is on (it was tied to "Hide the game's bars"). With the Photo tab switched off, or without the lower screen, the menu always shows on the upper screen.
+
 ### Fixed
+- Long item names wrap on the highlighted inventory card instead of being cut off.
 - Inventory models: about 330 item models that use several textures or render passes (passports, map compass, several keys and puzzle items) failed to load and showed no picture; they now load with their textures.
 
 ## [1.0.0] - 2026-12-08

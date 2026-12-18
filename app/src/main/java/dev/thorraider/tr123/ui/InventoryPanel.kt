@@ -238,10 +238,10 @@ private fun ItemCard(item: InvItem, game: Int, status: LaraStatus, expanded: Boo
         .border(if (expanded || equipped) 2.dp else 1.dp, if (expanded) Classic.torch else if (equipped) Classic.bronzeLight else Classic.bronze.copy(alpha = 0.5f), shape)
         .animateContentSize()
     if (!expanded) {
-        Column(frame.width(108.dp).clickable(onClick = onClick).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+        Column(frame.width(90.dp).clickable(onClick = onClick).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
                 val view = modelView(item)
-                modelKey(game, item.objectId, item.model, aligned = item.gunName == null)?.let { RotatingModel(it, 84.dp, spin = false, yaw0 = view.yaw, pitch = view.pitch, objectPitch = view.objectPitch) }
+                modelKey(game, item.objectId, item.model, aligned = item.gunName == null)?.let { RotatingModel(it, 66.dp, spin = false, yaw0 = view.yaw, pitch = view.pitch, objectPitch = view.objectPitch) }
                 countText(item, game, status)?.let {
                     GameParagraph(it, height = 13.dp, fallback = Classic.body.copy(fontSize = 14.sp, color = Classic.parchment), modifier = Modifier.align(Alignment.BottomEnd))
                 }
@@ -251,14 +251,14 @@ private fun ItemCard(item: InvItem, game: Int, status: LaraStatus, expanded: Boo
         return
     }
     Row(
-        frame.widthIn(min = 108.dp, max = 460.dp).clickable(onClick = onClick).padding(8.dp),
+        frame.widthIn(min = 90.dp, max = 340.dp).clickable(onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val view = modelView(item)
-        modelKey(game, item.objectId, item.model, aligned = item.gunName == null)?.let { RotatingModel(it, 110.dp, yaw0 = view.yaw, pitch = view.pitch, objectPitch = view.objectPitch) }
+        modelKey(game, item.objectId, item.model, aligned = item.gunName == null)?.let { RotatingModel(it, 80.dp, yaw0 = view.yaw, pitch = view.pitch, objectPitch = view.objectPitch) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            GameText(item.title(game), height = 19.dp, fallback = Classic.heading)
+            GameParagraph(item.title(game), height = 19.dp, fallback = Classic.heading)
             countText(item, game, status)?.let { GameParagraph(if (item.gunType(game) > 0) "Ammo $it" else "Quantity $it", height = 11.dp, fallback = Classic.small) }
             when {
                 item.usable -> GameButton(actionLabel(item, game, status), enabled = status.health > 0) { InventoryState.use(item, game, status) }

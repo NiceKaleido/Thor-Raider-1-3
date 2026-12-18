@@ -18,6 +18,7 @@ object NativeBridge {
     external fun setFps(fps: Int)
     external fun setControllerType(type: Int)
     external fun setGameHudHidden(hidden: Boolean)
+    external fun setPhotoMenuHidden(hidden: Boolean)
     external fun laraStatus(): IntArray
     external fun inventory(): Array<String>
     external fun useItem(objectId: Int)

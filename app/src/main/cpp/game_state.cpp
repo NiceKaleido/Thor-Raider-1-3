@@ -244,6 +244,8 @@ constexpr int16_t kGunUndraw = 3;
 std::mutex gMu;
 std::deque<Command> gQueue;
 std::atomic<bool> gHidden{false};
+// The game's photo menu is not drawn while the lower screen's Photo tab is on (it shows the menu instead).
+std::atomic<bool> gPhotoMenuHidden{false};
 xrt::HostFn gOriginal[4][12] = {};
 std::atomic<int> gPendingTitleLoad{-1};
 std::atomic<int> gPendingLoad{-1};
@@ -411,9 +413,9 @@ template <int G> void photoFrameHook(xrt::CpuState* s) {
     gOriginal[G][8](s);
 }
 
-// Text renderer: skip the photo menu's texts while the game's bars are hidden or a screenshot is taken.
+// Text renderer: skip the photo menu's texts while the lower screen's Photo tab is on or a screenshot is taken.
 template <int G, int I> void textDrawHook(xrt::CpuState* s) {
-    if (gHidden || gPhotoCapture) {
+    if (gPhotoMenuHidden || gPhotoCapture) {
         if (xrt::Module* m = xrt::Runtime::get().moduleByName(kProfiles[G].module);
             m && isPhotoText(G, m->base, s->gpr[xlate::RCX])) {
             popReturn(s);
@@ -529,6 +531,11 @@ std::map<std::string, std::set<uint32_t>> hudHookRvas() {
 
 void setGameHudHidden(bool hidden) {
     gHidden = hidden;
+    installHooks();
+}
+
+void setPhotoMenuHidden(bool hidden) {
+    gPhotoMenuHidden = hidden;
     installHooks();
 }
 

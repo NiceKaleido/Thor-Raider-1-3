@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,11 +97,17 @@ fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentat
     LaunchedEffect(Unit) { dev.thorraider.tr123.ui.InventoryState.poll() }
     LaunchedEffect(Unit) { dev.thorraider.tr123.ui.MapState.poll() }
     LaunchedEffect(Unit) { dev.thorraider.tr123.ui.MapState.renderLoop() }
+    // Without the lower screen the game's photo menu shows on the upper screen again.
+    DisposableEffect(Unit) { onDispose { if (AppState.inGame) NativeBridge.setPhotoMenuHidden(false) } }
     LaunchedEffect(AppState.inGame) { presentation.updateFocusable() }
     LaunchedEffect(Unit) {
         while (true) {
             ThemeState.runningGame = if (AppState.inGame) NativeBridge.currentGame() else 0
-            if (AppState.inGame) NativeBridge.setGameHudHidden(AppState.gameHudHidden)
+            if (AppState.inGame) {
+                NativeBridge.setGameHudHidden(AppState.gameHudHidden)
+                // The game's photo menu moves to the Photo tab; with the tab switched off it stays on the upper screen.
+                NativeBridge.setPhotoMenuHidden("Photo" !in AppState.hiddenTabs)
+            }
             delay(500)
         }
     }

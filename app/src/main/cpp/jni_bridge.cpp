@@ -176,6 +176,10 @@ JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_setGameHudHidden(J
     thor::setGameHudHidden(hidden);
 }
 
+JNIEXPORT void JNICALL Java_dev_thorraider_tr123_NativeBridge_setPhotoMenuHidden(JNIEnv*, jobject, jboolean hidden) {
+    thor::setPhotoMenuHidden(hidden);
+}
+
 JNIEXPORT jobjectArray JNICALL Java_dev_thorraider_tr123_NativeBridge_inventory(JNIEnv* env, jobject) {
     std::vector<thor::InventoryItem> items = thor::readInventory();
     jobjectArray out = env->NewObjectArray(jsize(items.size()), env->FindClass("java/lang/String"), nullptr);
