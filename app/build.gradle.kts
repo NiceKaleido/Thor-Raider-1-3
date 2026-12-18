@@ -17,8 +17,8 @@ android {
         applicationId = "dev.thorraider.tr123"
         minSdk = 29
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.0.0"
+        versionCode = 6
+        versionName = "1.1.0"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
