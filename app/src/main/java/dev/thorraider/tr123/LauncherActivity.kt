@@ -53,9 +53,11 @@ class LauncherActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (!AppState.inGame) AppState.openCompanion(this)
+        AppState.watchDisplays(this)
     }
 
     override fun onStop() {
+        AppState.unwatchDisplays(this)
         // Our own file browser covering the app is no reason to blank the lower screen.
         if (!dev.thorraider.tr123.ui.Pickers.open) AppState.closeCompanion(this)
         super.onStop()
@@ -69,7 +71,7 @@ class LauncherActivity : ComponentActivity() {
     @Composable
     private fun LauncherScreen() {
         val settings = remember { Settings(this) }
-        val hasSecond = AppState.lowerScreen && remember { AppState.secondDisplay(this) != null }
+        val hasSecond = AppState.lowerScreen && AppState.secondScreen
         var showOptions by remember { mutableStateOf(false) }
 
         Box(Modifier.fillMaxSize().stoneBackground(), contentAlignment = Alignment.Center) {

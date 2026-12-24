@@ -95,9 +95,65 @@ object AppState {
         dev.thorraider.tr123.steam.SteamAchievements.syncEnabled = s.achievementSync
     }
 
+    /** The Thor's built-in lower screen, only while it is switched on (as in A Thor In Time). */
     fun secondDisplay(context: Context): Display? {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        return dm.displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
+        return dm.displays.firstOrNull { d ->
+            d.displayId != Display.DEFAULT_DISPLAY && d.state == Display.STATE_ON && builtIn(d) &&
+                (d.flags and Display.FLAG_PRIVATE) == 0
+        }
+    }
+
+    // Display.getType() is hidden: TYPE_INTERNAL = 1 (2 is HDMI, then wifi, overlay, virtual).
+    private fun builtIn(d: Display): Boolean =
+        runCatching { Display::class.java.getMethod("getType").invoke(d) as Int == 1 }.getOrDefault(true)
+
+    /** True while the lower screen is there and on; follows the display listener (watchDisplays). */
+    var secondScreen by mutableStateOf(false)
+        private set
+    private var displayListener: DisplayManager.DisplayListener? = null
+    private var watching: Activity? = null
+
+    /**
+     * Follows the lower screen being switched off, on, or disconnected while [activity] is in front: without
+     * it the lower screen closes and the game's own HUD and photo menu return to the upper screen.
+     */
+    fun watchDisplays(activity: Activity) {
+        unwatchDisplays()
+        watching = activity
+        val l = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = displaysChanged()
+            override fun onDisplayRemoved(displayId: Int) = displaysChanged()
+            override fun onDisplayChanged(displayId: Int) = displaysChanged()
+        }
+        (activity.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .registerDisplayListener(l, android.os.Handler(android.os.Looper.getMainLooper()))
+        displayListener = l
+        displaysChanged()
+    }
+
+    /** Stops following displays; with [activity] only if that activity is the one watching. */
+    fun unwatchDisplays(activity: Activity? = null) {
+        if (activity != null && watching !== activity) return
+        val l = displayListener ?: return
+        (watching?.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)?.unregisterDisplayListener(l)
+        displayListener = null
+        watching = null
+    }
+
+    private fun displaysChanged() {
+        val activity = watching ?: return
+        val second = secondDisplay(activity)
+        secondScreen = second != null
+        val c = companion
+        if (c != null && c.display?.displayId != second?.displayId) {
+            closeCompanion()
+            if (inGame) {
+                NativeBridge.setGameHudHidden(false)
+                NativeBridge.setPhotoMenuHidden(false)
+            }
+        }
+        if (companion == null && second != null && (activity is GameActivity || !inGame)) openCompanion(activity)
     }
 
     var launchKey by mutableStateOf<String?>(null)

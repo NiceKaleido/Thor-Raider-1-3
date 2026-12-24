@@ -366,8 +366,12 @@ template <int G> void controlHook(xrt::CpuState* s) {
     popReturn(s);
 }
 
+// The inventory ring (title screen, and in a level the screen the Select button opens) runs its own loop, so
+// the control phase does not run while it is up: a quick load from the lower screen is taken here too, the
+// same way as the passport's Load Game, instead of waiting until the ring is closed.
 template <int G> void ringHook(xrt::CpuState* s) {
     int slot = gPendingTitleLoad.exchange(-1);
+    if (slot < 0) slot = gPendingLoad.exchange(-1);
     if (slot < 0) {
         gOriginal[G][7](s);
         return;

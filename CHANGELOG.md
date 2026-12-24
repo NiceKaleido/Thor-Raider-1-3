@@ -4,6 +4,13 @@ All notable changes to Thor Raider I-III. Versions follow [Semantic Versioning](
 
 ## [Unreleased]
 
+### Changed
+- The lower screen follows the Thor's second display while the app runs: switching the lower screen off (or a device with one screen) closes it and brings the game's own HUD and menus back to the upper screen; switching it on again reopens it. Only the built-in lower screen counts, and only while it is on.
+- Entering photo mode in the game (L3+R3) switches the lower screen to the Photo tab, and back afterwards.
+
+### Fixed
+- Loading a save from the lower screen while the Select screen (inventory ring) was open only happened after closing it; it now loads right away.
+
 ## [1.1.1] - 2026-12-18
 
 ### Fixed

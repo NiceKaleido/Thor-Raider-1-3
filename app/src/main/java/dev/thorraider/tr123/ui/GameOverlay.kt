@@ -23,7 +23,7 @@ import dev.thorraider.tr123.NativeBridge
 import kotlinx.coroutines.delay
 
 fun overlayVisible(activity: Activity): Boolean =
-    AppState.optionsOpen && !(AppState.lowerScreen && AppState.secondDisplay(activity) != null)
+    AppState.optionsOpen && !(AppState.lowerScreen && AppState.secondScreen)
 
 @Composable
 fun GameOverlay(activity: Activity) {

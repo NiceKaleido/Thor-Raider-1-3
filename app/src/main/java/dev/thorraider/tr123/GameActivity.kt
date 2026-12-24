@@ -88,9 +88,11 @@ class GameActivity : ComponentActivity(), SurfaceHolder.Callback {
     override fun onStart() {
         super.onStart()
         AppState.openCompanion(this)
+        AppState.watchDisplays(this)
     }
 
     override fun onStop() {
+        AppState.unwatchDisplays(this)
         // Our own file browser covering the app is no reason to blank the lower screen.
         if (!dev.thorraider.tr123.ui.Pickers.open) AppState.closeCompanion(this)
         super.onStop()

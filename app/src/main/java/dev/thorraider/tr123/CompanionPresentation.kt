@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,6 +98,24 @@ fun CompanionScreen(host: android.app.Activity, presentation: CompanionPresentat
     LaunchedEffect(tabs) { if (tab !in tabs) tab = tabs.first() }
     LaunchedEffect(AppState.optionsOpen) {
         tab = if (AppState.optionsOpen) "Options" else if (tab == "Options") "Inventory" else tab
+    }
+    // Photo mode entered in the game (L3+R3): show the Photo tab, and go back to the previous tab afterwards.
+    val currentTabs by rememberUpdatedState(tabs)
+    LaunchedEffect(Unit) {
+        var was = false
+        var before: String? = null
+        while (true) {
+            val now = AppState.inGame && runCatching { NativeBridge.photoActive() }.getOrDefault(false)
+            if (now && !was && "Photo" in currentTabs && tab != "Photo") {
+                before = tab
+                tab = "Photo"
+            } else if (!now && was) {
+                before?.let { if (tab == "Photo" && it in currentTabs) tab = it }
+                before = null
+            }
+            was = now
+            delay(200)
+        }
     }
     LaunchedEffect(Unit) { dev.thorraider.tr123.ui.InventoryState.poll() }
     LaunchedEffect(Unit) { dev.thorraider.tr123.ui.MapState.poll() }
